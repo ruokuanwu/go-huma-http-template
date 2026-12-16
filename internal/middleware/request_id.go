@@ -1,16 +1,12 @@
 package middleware
 
 import (
-	"net/http"
-
 	"example.com/go-http-template/internal/pkg/requestid"
+	"github.com/danielgtaylor/huma/v2"
 )
 
-func RequestID(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := requestid.New()
-		r = r.WithContext(requestid.WithContext(r.Context(), id))
-		w.Header().Set("X-Request-ID", id)
-		next.ServeHTTP(w, r)
-	})
+func RequestID(c huma.Context, next func(huma.Context)) {
+	id := requestid.New()
+	c.SetHeader("X-Request-ID", id)
+	next(huma.WithContext(c, requestid.WithContext(c.Context(), id)))
 }

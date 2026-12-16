@@ -3,11 +3,12 @@ package middleware
 import (
 	"bytes"
 	"net/http"
-	"strings"
 	"time"
 
 	"example.com/go-http-template/internal/pkg/logger"
 	"github.com/alexedwards/scs/v2"
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
 	"go.uber.org/zap"
 )
 
@@ -31,14 +32,11 @@ func (w *sessionResponse) Write(data []byte) (int, error) {
 }
 
 // Commit before publishing API responses so persistence failures cannot emit success JSON.
-// Static files bypass sessions and keep their normal streaming behavior.
-func Session(sessions *scs.SessionManager, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/api/") {
-			next.ServeHTTP(w, r)
-			return
-		}
+func Session(sessions *scs.SessionManager) func(huma.Context, func(huma.Context)) {
+	return func(c huma.Context, next func(huma.Context)) {
+		r, w := humago.Unwrap(c)
 		w.Header().Add("Vary", "Cookie")
+		w.Header().Set("Cache-Control", "no-store")
 		var token string
 		if cookie, err := r.Cookie(sessions.Cookie.Name); err == nil {
 			token = cookie.Value
@@ -50,7 +48,7 @@ func Session(sessions *scs.SessionManager, next http.Handler) http.Handler {
 		}
 		r = r.WithContext(ctx)
 		buffer := &sessionResponse{header: make(http.Header)}
-		next.ServeHTTP(buffer, r)
+		next(humago.NewContext(c.Operation(), r, buffer))
 		switch sessions.Status(ctx) {
 		case scs.Modified:
 			token, expiry, err := sessions.Commit(ctx)
@@ -74,5 +72,5 @@ func Session(sessions *scs.SessionManager, next http.Handler) http.Handler {
 		if _, err := w.Write(buffer.body.Bytes()); err != nil {
 			logger.FromContext(ctx).Error("write session response", zap.Error(err))
 		}
-	})
+	}
 }

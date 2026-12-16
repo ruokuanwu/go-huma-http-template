@@ -48,9 +48,12 @@ func TestAuthenticationLifecycle(t *testing.T) {
 	manager := newManager()
 	newHandler := func(sm *scs.SessionManager) http.Handler {
 		r := http.NewServeMux()
-		r.Handle("/", router.New(controller.NewAuth(auth, sm), http.NewCrossOriginProtection(), zap.NewNop(), t.TempDir(), false))
-		r.Handle("GET /api/private", protectedHandler(middleware.RequireAuth(sm, auth)))
-		return middleware.Session(sm, r)
+		r.Handle("/", router.New(controller.NewAuth(auth, sm), sm, http.NewCrossOriginProtection(), zap.NewNop(), t.TempDir(), false))
+		private := huma.Middlewares{middleware.Session(sm), middleware.RequireAuth(sm, auth)}.Handler(func(c huma.Context) { c.SetStatus(http.StatusOK) })
+		r.HandleFunc("GET /api/private", func(w http.ResponseWriter, r *http.Request) {
+			private(humago.NewContext(&huma.Operation{}, r, w))
+		})
+		return r
 	}
 	handler := newHandler(manager)
 	request := func(method, path, body string, cookie *http.Cookie, origin string) *httptest.ResponseRecorder {
@@ -153,23 +156,34 @@ func TestAuthenticationLifecycle(t *testing.T) {
 	check(request("GET", "/api/auth/session", "", login.Result().Cookies()[0], ""), 500)
 }
 
-func TestAuthRateLimit(t *testing.T) {
-	r := protectedHandler(middleware.AuthRateLimit())
-	for i := 0; i < 11; i++ {
+func TestAPIMiddlewareScope(t *testing.T) {
+	sm := scs.New()
+	handler := router.New(controller.NewAuth(nil, sm), sm, http.NewCrossOriginProtection(), zap.NewNop(), t.TempDir(), true)
+	for _, path := range []string{"/api", "/api/missing", "/api/auth/session", "/", "/apiary", "/assets/missing.js", "/docs", "/openapi.json"} {
 		w := httptest.NewRecorder()
-		r.ServeHTTP(w, httptest.NewRequest("POST", "/login", nil))
-		want := 200
-		if i == 10 {
-			want = 429
-		}
-		if w.Code != want {
-			t.Fatalf("attempt %d: got %d", i, w.Code)
+		handler.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		api := path == "/api" || strings.HasPrefix(path, "/api/")
+		if (w.Header().Get("X-Request-ID") != "") != api || (w.Header().Get("Vary") == "Cookie") != api {
+			t.Errorf("%s: unexpected middleware headers: %v", path, w.Header())
 		}
 	}
 }
 
-func protectedHandler(mw func(huma.Context, func(huma.Context))) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mw(humago.NewContext(&huma.Operation{}, r, w), func(c huma.Context) { c.SetStatus(http.StatusOK) })
-	})
+func TestAuthRateLimit(t *testing.T) {
+	sm := scs.New()
+	handler := router.New(controller.NewAuth(nil, sm), sm, http.NewCrossOriginProtection(), zap.NewNop(), t.TempDir(), false)
+	paths := []string{"/api/auth/login", "/api/auth/register"}
+	for i := 0; i < 11; i++ {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest("POST", paths[i%2], strings.NewReader(`{}`))
+		req.Header.Set("Content-Type", "application/json")
+		handler.ServeHTTP(w, req)
+		want := http.StatusBadRequest
+		if i == 10 {
+			want = http.StatusTooManyRequests
+		}
+		if w.Code != want {
+			t.Fatalf("attempt %d: got %d", i+1, w.Code)
+		}
+	}
 }

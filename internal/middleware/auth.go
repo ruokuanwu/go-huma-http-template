@@ -35,8 +35,7 @@ func RequireAuth(sessions *scs.SessionManager, auth *service.Auth) func(huma.Con
 			response.Fail(w, r, http.StatusInternalServerError, response.CodeInternalError, "服务器内部错误")
 			return
 		}
-		c = huma.WithValue(c, "user", user)
-		next(c)
+		next(huma.WithValue(c, "user", user))
 	}
 }
 

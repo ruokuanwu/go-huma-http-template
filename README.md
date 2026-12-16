@@ -85,7 +85,7 @@ make build
 
 写接口通过 Go 标准库 CrossOriginProtection 检查浏览器来源。Vite 代理保留 Host，同源开发无需关闭检查。登录和注册共享每 IP 每分钟 10 次限制，单进程同时最多执行 2 个认证请求；多实例生产部署应在网关补充统一限流，并正确配置可信反向代理，不能直接信任任意转发 IP。
 
-前端在登录、退出和会话失效时更新缓存与路由，退出清理私有查询。新增私有 API 时使用 `middleware.RequireAuth`；前端路由守卫不能替代服务端授权。
+前端在登录、退出和会话失效时更新缓存与路由，退出清理私有查询。新增私有 API 时通过 `middleware.RequireAuth(sessions, authService)` 挂到 Huma 操作上；前端路由守卫不能替代服务端授权。
 
 测试覆盖注册、登录、重复邮箱、凭证错误、Session ID 轮换、重启恢复、退出撤销、过期、CSRF、限流和存储故障。Go 测试需要 CGO 与 C 编译器。
 
@@ -198,7 +198,9 @@ web/src/
 
 基础 Zap Logger 由 `internal/pkg/logger.New()` 显式初始化，进程结束时统一 `Sync()`。
 
-中间件顺序为 `RequestID → Logging`：RequestID 只负责生成随机 ID，通过 `internal/pkg/requestid` 写入标准请求 context，并设置 `X-Request-ID` 响应头；不依赖 Logger，也不沿用客户端传入的 ID。Logging 从 context 读取 request ID，派生带 `request_id` 的子 Logger 并写回请求 context，然后在请求结束时记录访问日志。
+中间件统一使用 `func(ctx huma.Context, next func(huma.Context))`，通过 Huma 路由组注册，仅对 `/api` 和 `/api/` 下的请求生效，页面、静态资源和调试文档不经过中间件。执行顺序为 `RequestID → Logging → Session → CSRF`，登录和注册再执行共享限流。
+
+RequestID 只负责生成随机 ID，通过 `internal/pkg/requestid` 写入标准请求 context，并设置 `X-Request-ID` 响应头；不依赖 Logger，也不沿用客户端传入的 ID。Logging 从 context 读取 request ID，派生带 `request_id` 的子 Logger 并写回请求 context，然后在请求结束时记录访问日志。
 
 controller、service、repository 继续传递同一个 `context.Context`，需要日志时调用 `logger.FromContext(ctx)`。没有注入 Logger 的上下文返回无输出 Logger。内部错误在 controller 统一记录，repository 使用 oops 包装返回，避免重复日志。Logging 捕获 panic 并使用请求 Logger 记录堆栈。
 

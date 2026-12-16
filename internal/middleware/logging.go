@@ -7,6 +7,8 @@ import (
 	"example.com/go-http-template/internal/pkg/logger"
 	"example.com/go-http-template/internal/pkg/requestid"
 	"example.com/go-http-template/internal/pkg/response"
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
 	"go.uber.org/zap"
 )
 
@@ -29,8 +31,9 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
-func Logging(base *zap.Logger, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func Logging(base *zap.Logger) func(huma.Context, func(huma.Context)) {
+	return func(c huma.Context, next func(huma.Context)) {
+		r, w := humago.Unwrap(c)
 		start := time.Now()
 		log := base.With(zap.String("request_id", requestid.FromContext(r.Context())))
 		r = r.WithContext(logger.WithContext(r.Context(), log))
@@ -47,6 +50,6 @@ func Logging(base *zap.Logger, next http.Handler) http.Handler {
 			}
 			log.Info("http request", zap.String("method", r.Method), zap.String("path", r.URL.Path), zap.Int("status", writer.status), zap.Duration("duration", time.Since(start)))
 		}()
-		next.ServeHTTP(writer, r)
-	})
+		next(humago.NewContext(c.Operation(), r, writer))
+	}
 }

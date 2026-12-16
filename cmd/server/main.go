@@ -12,7 +12,6 @@ import (
 	"example.com/go-http-template/internal/config"
 	"example.com/go-http-template/internal/controller"
 	"example.com/go-http-template/internal/db"
-	"example.com/go-http-template/internal/middleware"
 	logpkg "example.com/go-http-template/internal/pkg/logger"
 	"example.com/go-http-template/internal/pkg/response"
 	"example.com/go-http-template/internal/repository"
@@ -69,7 +68,6 @@ func run(logger *zap.Logger) error {
 	sessions.Cookie.Persist = true
 	sessions.ErrorFunc = func(w http.ResponseWriter, r *http.Request, err error) {
 		logger.Error("session persistence failed", zap.Error(err))
-		w.Header().Set("Cache-Control", "no-store")
 		response.Fail(w, r, http.StatusInternalServerError, response.CodeInternalError, "服务器内部错误")
 	}
 	protection := http.NewCrossOriginProtection()
@@ -81,7 +79,7 @@ func run(logger *zap.Logger) error {
 	auth := controller.NewAuth(authService, sessions)
 	server := &http.Server{
 		Addr:              cfg.Address,
-		Handler:           middleware.Session(sessions, router.New(auth, protection, logger, cfg.WebDir, cfg.DEBUG)),
+		Handler:           router.New(auth, sessions, protection, logger, cfg.WebDir, cfg.DEBUG),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
