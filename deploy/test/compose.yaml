@@ -1,0 +1,16 @@
+name: go-http-template-test
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      DB_PATH: /app/data/app.db
+      COOKIE_SECURE: "false"
+    volumes:
+      - sqlite-data:/app/data
+    restart: unless-stopped
+volumes:
+  sqlite-data:
