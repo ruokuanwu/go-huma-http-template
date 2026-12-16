@@ -19,22 +19,10 @@ const (
 	CodeRateLimited    = 30005
 )
 
-type Response[T any] struct {
-	Data    T      `json:"data"`
-	Code    int    `json:"code"`
-	Message string `json:"message"`
-}
-
 type ErrorResponse struct {
 	status  int
 	Code    int    `json:"code"`
 	Message string `json:"message"`
-}
-
-type Output[T any] struct{ Body Response[T] }
-
-func Success[T any](data T) *Output[T] {
-	return &Output[T]{Body: Response[T]{Data: data}}
 }
 
 func NewError(status, code int, message string) *ErrorResponse {

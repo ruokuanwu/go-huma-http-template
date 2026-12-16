@@ -11,7 +11,6 @@ import (
 	"example.com/go-http-template/internal/pkg/response"
 	"example.com/go-http-template/internal/service"
 	"github.com/alexedwards/scs/v2"
-	"github.com/danielgtaylor/huma/v2"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 )
@@ -25,7 +24,7 @@ func NewAuth(service *service.Auth, sessions *scs.SessionManager) *Auth {
 	return &Auth{service: service, sessions: sessions}
 }
 
-func (h *Auth) Register(ctx context.Context, input *struct{ Body dto.RegisterRequest }) (*response.Output[dto.SessionResponse], error) {
+func (h *Auth) Register(ctx context.Context, input *dto.RegisterInput) (*dto.SignInOutput, error) {
 	user, err := h.service.Register(ctx, input.Body.Name, input.Body.Email, input.Body.Password)
 	if err != nil {
 		return nil, authError(ctx, err)
@@ -33,7 +32,7 @@ func (h *Auth) Register(ctx context.Context, input *struct{ Body dto.RegisterReq
 	return h.signIn(ctx, user)
 }
 
-func (h *Auth) Login(ctx context.Context, input *struct{ Body dto.LoginRequest }) (*response.Output[dto.SessionResponse], error) {
+func (h *Auth) Login(ctx context.Context, input *dto.LoginInput) (*dto.SignInOutput, error) {
 	user, err := h.service.Login(ctx, input.Body.Email, input.Body.Password)
 	if err != nil {
 		return nil, authError(ctx, err)
@@ -41,49 +40,41 @@ func (h *Auth) Login(ctx context.Context, input *struct{ Body dto.LoginRequest }
 	return h.signIn(ctx, user)
 }
 
-func (h *Auth) signIn(ctx context.Context, user model.User) (*response.Output[dto.SessionResponse], error) {
+func (h *Auth) signIn(ctx context.Context, user model.User) (*dto.SignInOutput, error) {
 	if err := h.sessions.RenewToken(ctx); err != nil {
 		return nil, authError(ctx, err)
 	}
 	h.sessions.Put(ctx, "userID", user.ID)
-	return response.Success(dto.NewSessionResponse(user)), nil
+	out := &dto.SignInOutput{}
+	out.Body.Data.User = dto.NewUserResponse(user)
+	return out, nil
 }
 
-type SessionEnvelope response.Response[*dto.SessionResponse]
-
-func (SessionEnvelope) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.Schema {
-	schema.Properties["data"] = &huma.Schema{AnyOf: []*huma.Schema{schema.Properties["data"], {Type: "null"}}}
-	return schema
-}
-
-type SessionOutput struct{ Body SessionEnvelope }
-
-func (h *Auth) Session(ctx context.Context, _ *struct{}) (*SessionOutput, error) {
+func (h *Auth) Session(ctx context.Context, _ *dto.SessionInput) (*dto.SessionOutput, error) {
 	id, ok := h.sessions.Get(ctx, "userID").(uint)
 	if !ok {
-		return &SessionOutput{}, nil
+		return &dto.SessionOutput{}, nil
 	}
 	user, err := h.service.User(ctx, id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		if err := h.sessions.Destroy(ctx); err != nil {
 			return nil, authError(ctx, err)
 		}
-		return &SessionOutput{}, nil
+		return &dto.SessionOutput{}, nil
 	}
 	if err != nil {
 		return nil, authError(ctx, err)
 	}
-	data := dto.NewSessionResponse(user)
-	return &SessionOutput{Body: SessionEnvelope{Data: &data}}, nil
+	out := &dto.SessionOutput{}
+	out.Body.Data = &dto.NullableSession{User: dto.NewUserResponse(user)}
+	return out, nil
 }
 
-type LogoutData struct{}
-
-func (h *Auth) Logout(ctx context.Context, _ *struct{}) (*response.Output[LogoutData], error) {
+func (h *Auth) Logout(ctx context.Context, _ *dto.LogoutInput) (*dto.LogoutOutput, error) {
 	if err := h.sessions.Destroy(ctx); err != nil {
 		return nil, authError(ctx, err)
 	}
-	return response.Success(LogoutData{}), nil
+	return &dto.LogoutOutput{}, nil
 }
 
 func authError(ctx context.Context, err error) error {

@@ -123,7 +123,7 @@ make build
 | `10001` | 请求参数错误 | 400 |
 | `10004` | 路由不存在 | 404 |
 
-通用协议与输出函数位于 `internal/pkg/response`；业务请求、路径参数和响应 DTO 位于 `internal/dto`，不直接返回 GORM 模型。前端统一通过 `web/src/lib/api-client.ts` 解包 `data`，同时识别 HTTP 状态及业务错误码。HTML、静态资源不包装此协议。
+`internal/dto` 统一使用具名 `Input` 和 `Output`，有请求体或响应体时用内联 `Body struct` 声明，无请求参数时使用空结构体。成功响应在 `Body` 中直接声明 `data`、`code` 和 `message` 字段，不直接返回 GORM 模型。前端统一通过 `web/src/lib/api-client.ts` 解包 `data`，同时识别 HTTP 状态及业务错误码。HTML、静态资源不包装此协议。
 
 ## OpenAPI 文档
 
