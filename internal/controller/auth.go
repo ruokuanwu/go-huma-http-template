@@ -46,7 +46,7 @@ func (h *Auth) signIn(ctx context.Context, user model.User) (*dto.SignInOutput, 
 	}
 	h.sessions.Put(ctx, "userID", user.ID)
 	out := &dto.SignInOutput{}
-	out.Body.Data.User = dto.NewUserResponse(user)
+	out.Body.Data = dto.NewUserResponse(user)
 	return out, nil
 }
 

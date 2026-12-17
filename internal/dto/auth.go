@@ -12,14 +12,14 @@ type RegisterInput struct {
 		Name     string `json:"name"`
 		Email    string `json:"email"`
 		Password string `json:"password"`
-	} `nameHint:"RegisterRequest"`
+	}
 }
 
 type LoginInput struct {
 	Body struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
-	} `nameHint:"LoginRequest"`
+	}
 }
 
 type SessionInput struct{}
@@ -37,12 +37,10 @@ func NewUserResponse(user model.User) UserResponse {
 
 type SignInOutput struct {
 	Body struct {
-		Data struct {
-			User UserResponse `json:"user"`
-		} `json:"data"`
-		Code    int    `json:"code"`
-		Message string `json:"message"`
-	} `nameHint:"ResponseSessionResponse"`
+		Data    UserResponse `json:"data"`
+		Code    int          `json:"code"`
+		Message string       `json:"message"`
+	}
 }
 
 type NullableSession struct {
@@ -62,7 +60,7 @@ type SessionOutput struct {
 		Data    *NullableSession `json:"data"`
 		Code    int              `json:"code"`
 		Message string           `json:"message"`
-	} `nameHint:"SessionEnvelope"`
+	}
 }
 
 type LogoutOutput struct {
@@ -70,5 +68,5 @@ type LogoutOutput struct {
 		Data    struct{} `json:"data"`
 		Code    int      `json:"code"`
 		Message string   `json:"message"`
-	} `nameHint:"ResponseLogoutData"`
+	}
 }
