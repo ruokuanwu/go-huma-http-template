@@ -2,7 +2,6 @@ package controller
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	"example.com/go-http-template/internal/dto"
@@ -11,6 +10,7 @@ import (
 	"example.com/go-http-template/internal/pkg/response"
 	"example.com/go-http-template/internal/service"
 	"github.com/alexedwards/scs/v2"
+	"github.com/rotisserie/eris"
 	"go.uber.org/zap"
 )
 
@@ -47,7 +47,7 @@ func (h *Auth) Login(ctx context.Context, input *dto.LoginInput) (*dto.SignInOut
 
 func (h *Auth) signIn(ctx context.Context, user model.User) (*dto.SignInOutput, error) {
 	if err := h.sessions.RenewToken(ctx); err != nil {
-		return nil, authError(ctx, err)
+		return nil, authError(ctx, eris.Wrapf(err, "renew session token"))
 	}
 	h.sessions.Put(ctx, "userID", user.ID)
 	return dto.Success(dto.NewUserResponse(user)), nil
@@ -59,9 +59,9 @@ func (h *Auth) Me(ctx context.Context, _ *dto.MeInput) (*dto.MeOutput, error) {
 		return nil, response.NewError(http.StatusUnauthorized, response.CodeUnauthorized, "请先登录")
 	}
 	user, err := h.service.User(ctx, id)
-	if errors.Is(err, service.ErrUserNotFound) {
+	if eris.Is(err, service.ErrUserNotFound) {
 		if err := h.sessions.Destroy(ctx); err != nil {
-			return nil, authError(ctx, err)
+			return nil, authError(ctx, eris.Wrapf(err, "destroy invalid session"))
 		}
 		return nil, response.NewError(http.StatusUnauthorized, response.CodeUnauthorized, "请先登录")
 	}
@@ -73,18 +73,18 @@ func (h *Auth) Me(ctx context.Context, _ *dto.MeInput) (*dto.MeOutput, error) {
 
 func (h *Auth) Logout(ctx context.Context, _ *dto.LogoutInput) (*dto.LogoutOutput, error) {
 	if err := h.sessions.Destroy(ctx); err != nil {
-		return nil, authError(ctx, err)
+		return nil, authError(ctx, eris.Wrapf(err, "destroy session on logout"))
 	}
 	return dto.Success(struct{}{}), nil
 }
 
 func authError(ctx context.Context, err error) error {
 	switch {
-	case errors.Is(err, service.ErrInvalidRegistration):
+	case eris.Is(err, service.ErrInvalidRegistration):
 		return response.NewError(http.StatusBadRequest, CodeInvalidRegistration, service.ErrInvalidRegistration.Error())
-	case errors.Is(err, service.ErrInvalidCredentials):
+	case eris.Is(err, service.ErrInvalidCredentials):
 		return response.NewError(http.StatusUnauthorized, CodeInvalidCredentials, service.ErrInvalidCredentials.Error())
-	case errors.Is(err, service.ErrEmailTaken):
+	case eris.Is(err, service.ErrEmailTaken):
 		return response.NewError(http.StatusConflict, CodeEmailTaken, service.ErrEmailTaken.Error())
 	default:
 		logger.FromContext(ctx).Error("authentication failed", zap.Error(err))

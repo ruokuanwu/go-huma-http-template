@@ -4,7 +4,7 @@
 
 ## 技术栈
 
-- 后端：Go 1.25.5、Huma v2（net/http）、GORM、SQLite、Zap、samber/oops、SCS、Argon2id。
+- 后端：Go 1.25.5、Huma v2（net/http）、GORM、SQLite、Zap、rotisserie/eris（内部错误）、samber/oops（服务入口）、SCS、Argon2id。
 - 前端：Bun、React、TypeScript、Vite、TanStack Router、TanStack Query、Tailwind CSS v4。
 - shadcn/ui 组件源码保存在前端工程中，可直接修改。
 
@@ -203,7 +203,7 @@ web/src/
 
 RequestID 只负责生成随机 ID，通过 `internal/pkg/requestid` 写入标准请求 context，并设置 `X-Request-ID` 响应头；不依赖 Logger，也不沿用客户端传入的 ID。Logging 从 context 读取 request ID，派生带 `request_id` 的子 Logger 并写回请求 context，然后在请求结束时记录访问日志。
 
-controller、service、repository 继续传递同一个 `context.Context`，需要日志时调用 `logger.FromContext(ctx)`。没有注入 Logger 的上下文返回无输出 Logger。内部错误在 controller 统一记录，repository 使用 oops 包装返回，避免重复日志。Logging 捕获 panic 并使用请求 Logger 记录堆栈。
+controller、service、repository 继续传递同一个 `context.Context`，需要日志时调用 `logger.FromContext(ctx)`。没有注入 Logger 的上下文返回无输出 Logger。`internal` 使用 `eris.New` 创建错误，跨层传递时按需用 `eris.Wrapf` 补充操作上下文，用 `eris.Is` 判断业务错误。controller 统一记录内部错误，避免重复日志。Logging 捕获 panic 并使用请求 Logger 记录堆栈。
 
 `db.WithContext(ctx)` 保留上下文，但不会自动将 GORM SQL 日志接入 Zap；当前不增加 SQL 日志适配。
 

@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"errors"
 	"net/http"
 
 	"example.com/go-http-template/internal/pkg/logger"
@@ -9,6 +8,7 @@ import (
 	"github.com/alexedwards/scs/v2"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
+	"github.com/rotisserie/eris"
 	"go.uber.org/zap"
 )
 
@@ -20,7 +20,7 @@ func RequireAuth(api huma.API, sessions *scs.SessionManager, auth *service.Auth)
 			return
 		}
 		user, err := auth.User(c.Context(), id)
-		if errors.Is(err, service.ErrUserNotFound) {
+		if eris.Is(err, service.ErrUserNotFound) {
 			huma.WriteErr(api, c, http.StatusUnauthorized, "请先登录")
 			return
 		}

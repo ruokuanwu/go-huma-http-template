@@ -1,11 +1,12 @@
 package config
 
 import (
-	"fmt"
 	"os"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/rotisserie/eris"
 )
 
 type Config struct {
@@ -22,15 +23,21 @@ type Config struct {
 func Load() (Config, error) {
 	secure, err := strconv.ParseBool(value("COOKIE_SECURE", "true"))
 	if err != nil {
-		return Config{}, fmt.Errorf("invalid COOKIE_SECURE: %w", err)
+		return Config{}, eris.Wrapf(err, "invalid COOKIE_SECURE")
 	}
 	lifetime, err := time.ParseDuration(value("SESSION_LIFETIME", "168h"))
-	if err != nil || lifetime <= 0 {
-		return Config{}, fmt.Errorf("SESSION_LIFETIME must be a positive duration")
+	if err != nil {
+		return Config{}, eris.Wrapf(err, "invalid SESSION_LIFETIME")
+	}
+	if lifetime <= 0 {
+		return Config{}, eris.New("SESSION_LIFETIME must be a positive duration")
 	}
 	idle, err := time.ParseDuration(value("SESSION_IDLE_TIMEOUT", "24h"))
-	if err != nil || idle <= 0 || idle > lifetime {
-		return Config{}, fmt.Errorf("SESSION_IDLE_TIMEOUT must be positive and not exceed SESSION_LIFETIME")
+	if err != nil {
+		return Config{}, eris.Wrapf(err, "invalid SESSION_IDLE_TIMEOUT")
+	}
+	if idle <= 0 || idle > lifetime {
+		return Config{}, eris.New("SESSION_IDLE_TIMEOUT must be positive and not exceed SESSION_LIFETIME")
 	}
 	var origins []string
 	if raw := os.Getenv("AUTH_TRUSTED_ORIGINS"); raw != "" {

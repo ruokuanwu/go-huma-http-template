@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"net/mail"
 	"strings"
 	"unicode/utf16"
@@ -10,15 +9,15 @@ import (
 
 	"example.com/go-http-template/internal/model"
 	"github.com/alexedwards/argon2id"
-	"github.com/samber/oops"
+	"github.com/rotisserie/eris"
 	"gorm.io/gorm"
 )
 
 var (
-	ErrUserNotFound        = errors.New("用户不存在")
-	ErrInvalidCredentials  = errors.New("邮箱或密码错误")
-	ErrEmailTaken          = errors.New("邮箱已被注册")
-	ErrInvalidRegistration = errors.New("姓名、邮箱或密码格式无效")
+	ErrUserNotFound        = eris.New("用户不存在")
+	ErrInvalidCredentials  = eris.New("邮箱或密码错误")
+	ErrEmailTaken          = eris.New("邮箱已被注册")
+	ErrInvalidRegistration = eris.New("姓名、邮箱或密码格式无效")
 )
 
 type UserRepository interface {
@@ -35,7 +34,7 @@ type Auth struct {
 func NewAuth(repository UserRepository) (*Auth, error) {
 	hash, err := argon2id.CreateHash("non-user-password-for-timing", argon2id.DefaultParams)
 	if err != nil {
-		return nil, oops.Wrapf(err, "initialize password verification")
+		return nil, eris.Wrapf(err, "initialize password verification")
 	}
 	return &Auth{repository: repository, dummyHash: hash}, nil
 }
@@ -51,9 +50,10 @@ func (s *Auth) Register(ctx context.Context, name, email, password string) (mode
 	}
 	hash, err := argon2id.CreateHash(password, argon2id.DefaultParams)
 	if err != nil {
-		return model.User{}, oops.Wrapf(err, "hash password")
+		return model.User{}, eris.Wrapf(err, "hash password")
 	}
-	return s.repository.Create(ctx, model.User{Name: name, Email: email, PasswordHash: hash})
+	user, err := s.repository.Create(ctx, model.User{Name: name, Email: email, PasswordHash: hash})
+	return user, eris.Wrapf(err, "register user")
 }
 
 func (s *Auth) Login(ctx context.Context, email, password string) (model.User, error) {
@@ -61,9 +61,9 @@ func (s *Auth) Login(ctx context.Context, email, password string) (model.User, e
 		return model.User{}, ErrInvalidCredentials
 	}
 	user, err := s.repository.ByEmail(ctx, strings.ToLower(strings.TrimSpace(email)))
-	missing := errors.Is(err, gorm.ErrRecordNotFound)
+	missing := eris.Is(err, gorm.ErrRecordNotFound)
 	if err != nil && !missing {
-		return model.User{}, err
+		return model.User{}, eris.Wrapf(err, "log in user")
 	}
 	hash := user.PasswordHash
 	if missing {
@@ -71,7 +71,7 @@ func (s *Auth) Login(ctx context.Context, email, password string) (model.User, e
 	}
 	match, err := argon2id.ComparePasswordAndHash(password, hash)
 	if err != nil {
-		return model.User{}, oops.Wrapf(err, "verify password")
+		return model.User{}, eris.Wrapf(err, "verify password")
 	}
 	if missing || !match {
 		return model.User{}, ErrInvalidCredentials
@@ -81,8 +81,8 @@ func (s *Auth) Login(ctx context.Context, email, password string) (model.User, e
 
 func (s *Auth) User(ctx context.Context, id uint) (model.User, error) {
 	user, err := s.repository.ByID(ctx, id)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	if eris.Is(err, gorm.ErrRecordNotFound) {
 		return model.User{}, ErrUserNotFound
 	}
-	return user, err
+	return user, eris.Wrapf(err, "load current user")
 }

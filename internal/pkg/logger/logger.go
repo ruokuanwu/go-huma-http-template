@@ -3,11 +3,13 @@ package logger
 import (
 	"context"
 
+	"github.com/rotisserie/eris"
 	"go.uber.org/zap"
 )
 
 func New() (*zap.Logger, error) {
-	return zap.NewProduction()
+	log, err := zap.NewProduction()
+	return log, eris.Wrapf(err, "initialize production logger")
 }
 
 type contextKey struct{}

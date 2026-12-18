@@ -3,7 +3,6 @@ package router_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -21,6 +20,7 @@ import (
 	"github.com/alexedwards/scs/v2"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
+	"github.com/rotisserie/eris"
 	"go.uber.org/zap"
 )
 
@@ -226,7 +226,7 @@ func TestAuthRateLimit(t *testing.T) {
 type failedStore struct{}
 
 func (failedStore) Find(string) ([]byte, bool, error)      { return nil, false, nil }
-func (failedStore) Commit(string, []byte, time.Time) error { return errors.New("database unavailable") }
+func (failedStore) Commit(string, []byte, time.Time) error { return eris.New("database unavailable") }
 func (failedStore) Delete(string) error                    { return nil }
 
 func TestSessionCommitFailureDoesNotPublishSuccess(t *testing.T) {
