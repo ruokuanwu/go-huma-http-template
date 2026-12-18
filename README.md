@@ -79,7 +79,7 @@ make build
 | GET | `/api/auth/session` | 200，`data: {user:{id,name,email}}` 或未登录时 `data: null` |
 | POST | `/api/auth/logout` | 200，销毁当前会话并删除 Cookie |
 
-成功响应继续使用 `{code:0,message:"",data:...}`；失败仅返回 `{code,message}`。错误码：`30001` 未登录（401）、`30002` 邮箱或密码错误（401）、`30003` 邮箱冲突（409）、`30004` 来源不允许（403）、`30005` 请求过于频繁（429）。
+认证相关错误码：`30001` 未登录（401）、`30002` 邮箱或密码错误（401）、`30003` 邮箱冲突（409）、`30004` 来源不允许（403）、`30005` 请求过于频繁（429）、`30006` 注册信息格式无效（400）。
 
 密码使用带随机盐的 Argon2id 哈希；邮箱去除首尾空白并统一小写。Session ID 在登录时轮换，会话保存在 SQLite，服务重启后仍有效。Cookie 使用 HttpOnly、SameSite=Lax，生产保持 Secure。Session 数据提交成功后才发布 API 响应，存储故障不会返回成功 JSON。
 
@@ -112,10 +112,10 @@ make build
 ## API
 
 当前提供的接口见上方认证表。原 `/api/todos` 及其子路径均返回路由不存在（404）。
-所有 JSON API 成功响应固定包含 `data`、`code: 0` 和 `message: ""`；失败响应仅包含非 0 的 `code` 和公开的 `message`，不包含 `data`。业务错误码不替代 HTTP 状态码。
+JSON API 成功响应固定包含 `data`、`code: 0` 和 `message: ""`。后端错误响应统一为 JSON，仅包含字符串 `code` 和公开的字符串 `message`，不包含 `data`。公共错误码定义在 `internal/pkg/response`，业务错误码由对应 controller 定义，不替代 HTTP 状态码。
 
 - 未登录会话：`{"data":null,"code":0,"message":""}`。
-- 错误示例：HTTP 404，`{"code":10004,"message":"路由不存在"}`。
+- 错误示例：HTTP 404，`{"code":"10004","message":"路由不存在"}`。
 
 | 错误码 | 含义 | HTTP 状态 |
 |---|---|---|
@@ -123,7 +123,7 @@ make build
 | `10001` | 请求参数错误 | 400 |
 | `10004` | 路由不存在 | 404 |
 
-`internal/dto` 统一使用具名 `Input` 和 `Output`，有请求体或响应体时用内联 `Body struct` 声明，无请求参数时使用空结构体。成功响应在 `Body` 中直接声明 `data`、`code` 和 `message` 字段，不直接返回 GORM 模型。前端统一通过 `web/src/lib/api-client.ts` 解包 `data`，同时识别 HTTP 状态及业务错误码。HTML、静态资源不包装此协议。
+`internal/dto` 统一使用具名 `Input` 和 `Output`，有请求体或响应体时用内联 `Body struct` 声明，无请求参数时使用空结构体。成功响应在 `Body` 中直接声明 `data`、`code` 和 `message` 字段，不直接返回 GORM 模型。HTML 和静态资源成功时原样返回，失败时使用统一 JSON 错误格式。
 
 ## OpenAPI 文档
 

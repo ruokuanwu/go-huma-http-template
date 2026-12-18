@@ -46,6 +46,7 @@ func New(auth *controller.Auth, sessions *scs.SessionManager, protection *http.C
 	config.OnAddOperation = append(config.OnAddOperation, func(_ *huma.OpenAPI, op *huma.Operation) {
 		delete(op.Responses, "422") // Validation errors use HTTP 400.
 	})
+
 	api := huma.NewGroup(humago.New(mux, config), "/api")
 	api.UseMiddleware(
 		middleware.RequestID,
@@ -72,7 +73,11 @@ func New(auth *controller.Auth, sessions *scs.SessionManager, protection *http.C
 	notFound := api.Middlewares().Handler(func(c huma.Context) {
 		huma.WriteErr(api, c, http.StatusNotFound, "路由不存在")
 	})
-	mux.Handle("GET /assets/", http.StripPrefix("/assets/", http.FileServer(http.Dir(filepath.Join(webDir, "assets")))))
+
+	assets := http.StripPrefix("/assets/", http.FileServer(http.Dir(filepath.Join(webDir, "assets"))))
+	mux.HandleFunc("GET /assets/", func(w http.ResponseWriter, r *http.Request) {
+		assets.ServeHTTP(&fileResponseWriter{ResponseWriter: w, api: api, request: r}, r)
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
 		prefix, _, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/")
@@ -83,12 +88,15 @@ func New(auth *controller.Auth, sessions *scs.SessionManager, protection *http.C
 		case "swagger", "assets", "docs", "schemas", "openapi":
 		default:
 			if (r.Method == http.MethodGet || r.Method == http.MethodHead) && !strings.Contains(filepath.Base(path), ".") {
-				http.ServeFile(w, r, filepath.Join(webDir, "index.html"))
+				fw := &fileResponseWriter{ResponseWriter: w, api: api, request: r}
+				http.ServeFile(fw, r, filepath.Join(webDir, "index.html"))
 				return
 			}
 		}
 		huma.WriteErr(api, humago.NewContext(&huma.Operation{}, r, w), http.StatusNotFound, "路由不存在")
 	})
+
+	// why
 	sessions.ErrorFunc = func(w http.ResponseWriter, r *http.Request, err error) {
 		logger.Error("session persistence failed", zap.Error(err))
 		huma.WriteErr(api, humago.NewContext(&huma.Operation{}, r, w), http.StatusInternalServerError, "服务器内部错误")
@@ -109,5 +117,38 @@ func New(auth *controller.Auth, sessions *scs.SessionManager, protection *http.C
 	})
 	root.Handle("/api", serveAPI)
 	root.Handle("/api/", serveAPI)
+
 	return root
+}
+
+// FileServer and ServeFile write plain text after sending an error status.
+type fileResponseWriter struct {
+	http.ResponseWriter
+	api     huma.API
+	request *http.Request
+	failed  bool
+}
+
+func (w *fileResponseWriter) WriteHeader(status int) {
+	if status < 400 {
+		w.ResponseWriter.WriteHeader(status)
+		return
+	}
+	w.failed = true
+	w.Header().Del("Content-Length")
+	msg := "无效的请求内容"
+	switch status {
+	case http.StatusNotFound:
+		msg = "路由不存在"
+	case http.StatusForbidden:
+		msg = "禁止访问"
+	}
+	huma.WriteErr(w.api, humago.NewContext(&huma.Operation{}, w.request, w.ResponseWriter), status, msg)
+}
+
+func (w *fileResponseWriter) Write(p []byte) (int, error) {
+	if w.failed {
+		return len(p), nil
+	}
+	return w.ResponseWriter.Write(p)
 }

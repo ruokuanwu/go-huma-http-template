@@ -24,6 +24,15 @@ import (
 	"go.uber.org/zap"
 )
 
+func checkError(t *testing.T, w *httptest.ResponseRecorder, code string) {
+	t.Helper()
+	var body map[string]string
+	if w.Header().Get("Content-Type") != "application/json" || json.Unmarshal(w.Body.Bytes(), &body) != nil ||
+		len(body) != 2 || body["code"] != code || body["message"] == "" {
+		t.Fatalf("expected JSON error %s, got %s: %s", code, w.Header().Get("Content-Type"), w.Body.String())
+	}
+}
+
 func TestAuthenticationLifecycle(t *testing.T) {
 	database, err := db.Open(filepath.Join(t.TempDir(), "auth.db"))
 	if err != nil {
@@ -94,16 +103,17 @@ func TestAuthenticationLifecycle(t *testing.T) {
 	} {
 		w := request(route.method, route.path, "", nil, "")
 		check(w, http.StatusNotFound)
-		var result struct {
-			Code int `json:"code"`
-		}
-		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || result.Code != 10004 {
-			t.Fatalf("%s %s: expected route-not-found JSON, got %s", route.method, route.path, w.Body.String())
-		}
+		checkError(t, w, "10004")
 	}
-	check(request("POST", "/api/auth/register", `{}`, nil, ""), 400)
-	check(request("POST", "/api/auth/register", `{"name":"Alex","email":"long@example.com","password":"`+strings.Repeat("😀", 65)+`"}`, nil, ""), 400)
-	check(request("POST", "/api/auth/login", `{}`, nil, "https://evil.example"), 403)
+	invalid := request("POST", "/api/auth/register", `{}`, nil, "")
+	check(invalid, 400)
+	checkError(t, invalid, "10001")
+	registration := request("POST", "/api/auth/register", `{"name":"Alex","email":"long@example.com","password":"`+strings.Repeat("😀", 65)+`"}`, nil, "")
+	check(registration, 400)
+	checkError(t, registration, "30006")
+	forbidden := request("POST", "/api/auth/login", `{}`, nil, "https://evil.example")
+	check(forbidden, 403)
+	checkError(t, forbidden, "30004")
 	registered := request("POST", "/api/auth/register", `{"name":"Alex","email":" Alex@Example.com ","password":"password123"}`, nil, "")
 	check(registered, 201)
 	cookies := registered.Result().Cookies()
@@ -119,9 +129,7 @@ func TestAuthenticationLifecycle(t *testing.T) {
 	for _, email := range []string{"alex@example.com", "missing@example.com"} {
 		w := request("POST", "/api/auth/login", `{"email":"`+email+`","password":"wrong-password"}`, nil, "")
 		check(w, 401)
-		if !strings.Contains(w.Body.String(), "30002") {
-			t.Fatal(w.Body.String())
-		}
+		checkError(t, w, "30002")
 	}
 	// A new manager with the same SQLite store simulates process restart.
 	manager = newManager()
@@ -168,6 +176,9 @@ func TestAPIMiddlewareScope(t *testing.T) {
 	for _, path := range []string{"/api", "/api/missing", "/api/auth/session", "/", "/apiary", "/assets/missing.js", "/docs", "/openapi.json"} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if path != "/api/auth/session" && path != "/docs" && path != "/openapi.json" {
+			checkError(t, w, "10004")
+		}
 		api := path == "/api" || strings.HasPrefix(path, "/api/")
 		if (w.Header().Get("X-Request-ID") != "") != api || (w.Header().Get("Vary") == "Cookie") != api {
 			t.Errorf("%s: unexpected middleware headers: %v", path, w.Header())
@@ -187,6 +198,7 @@ func TestAuthRateLimit(t *testing.T) {
 		want := http.StatusBadRequest
 		if i == 10 {
 			want = http.StatusTooManyRequests
+			checkError(t, w, "30005")
 		}
 		if w.Code != want {
 			t.Fatalf("attempt %d: got %d", i+1, w.Code)
@@ -221,10 +233,8 @@ func TestSessionCommitFailureDoesNotPublishSuccess(t *testing.T) {
 	r := httptest.NewRequest("POST", "/api/auth/register", strings.NewReader(`{"name":"Alex","email":"alex@example.com","password":"password123"}`))
 	r.Header.Set("Content-Type", "application/json")
 	handler.ServeHTTP(w, r)
-	var result struct {
-		Code int `json:"code"`
-	}
-	if w.Code != 500 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Code != 10000 || len(w.Result().Cookies()) != 0 {
+	checkError(t, w, "10000")
+	if w.Code != 500 || len(w.Result().Cookies()) != 0 {
 		t.Fatalf("commit failure leaked success: %d %s", w.Code, w.Body.String())
 	}
 }

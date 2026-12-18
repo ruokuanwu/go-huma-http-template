@@ -15,6 +15,12 @@ import (
 	"gorm.io/gorm"
 )
 
+const (
+	codeInvalidCredentials  = "30002"
+	codeEmailTaken          = "30003"
+	codeInvalidRegistration = "30006"
+)
+
 type Auth struct {
 	service  *service.Auth
 	sessions *scs.SessionManager
@@ -80,11 +86,11 @@ func (h *Auth) Logout(ctx context.Context, _ *dto.LogoutInput) (*dto.LogoutOutpu
 func authError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, service.ErrInvalidRegistration):
-		return response.NewError(http.StatusBadRequest, response.CodeInvalidRequest, err.Error())
+		return response.NewError(http.StatusBadRequest, codeInvalidRegistration, service.ErrInvalidRegistration.Error())
 	case errors.Is(err, service.ErrInvalidCredentials):
-		return response.NewError(http.StatusUnauthorized, response.CodeCredentials, err.Error())
+		return response.NewError(http.StatusUnauthorized, codeInvalidCredentials, service.ErrInvalidCredentials.Error())
 	case errors.Is(err, service.ErrEmailTaken):
-		return response.NewError(http.StatusConflict, response.CodeEmailTaken, err.Error())
+		return response.NewError(http.StatusConflict, codeEmailTaken, service.ErrEmailTaken.Error())
 	default:
 		logger.FromContext(ctx).Error("authentication failed", zap.Error(err))
 		return response.NewError(http.StatusInternalServerError, response.CodeInternalError, "服务器内部错误")
