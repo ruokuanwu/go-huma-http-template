@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"example.com/go-http-template/internal/pkg/logger"
-	"example.com/go-http-template/internal/pkg/response"
 	"example.com/go-http-template/internal/service"
 	"github.com/alexedwards/scs/v2"
 	"github.com/danielgtaylor/huma/v2"
@@ -17,33 +16,32 @@ import (
 	"gorm.io/gorm"
 )
 
-func RequireAuth(sessions *scs.SessionManager, auth *service.Auth) func(huma.Context, func(huma.Context)) {
+func RequireAuth(api huma.API, sessions *scs.SessionManager, auth *service.Auth) func(huma.Context, func(huma.Context)) {
 	return func(c huma.Context, next func(huma.Context)) {
-		r, w := humago.Unwrap(c)
 		id, ok := sessions.Get(c.Context(), "userID").(uint)
 		if !ok {
-			response.Fail(w, r, http.StatusUnauthorized, response.CodeUnauthorized, "请先登录")
+			huma.WriteErr(api, c, http.StatusUnauthorized, "请先登录")
 			return
 		}
 		user, err := auth.User(c.Context(), id)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			response.Fail(w, r, http.StatusUnauthorized, response.CodeUnauthorized, "请先登录")
+			huma.WriteErr(api, c, http.StatusUnauthorized, "请先登录")
 			return
 		}
 		if err != nil {
 			logger.FromContext(c.Context()).Error("load authenticated user", zap.Error(err))
-			response.Fail(w, r, http.StatusInternalServerError, response.CodeInternalError, "服务器内部错误")
+			huma.WriteErr(api, c, http.StatusInternalServerError, "服务器内部错误")
 			return
 		}
 		next(huma.WithValue(c, "user", user))
 	}
 }
 
-func CSRF(protection *http.CrossOriginProtection) func(huma.Context, func(huma.Context)) {
+func CSRF(api huma.API, protection *http.CrossOriginProtection) func(huma.Context, func(huma.Context)) {
 	return func(c huma.Context, next func(huma.Context)) {
-		r, w := humago.Unwrap(c)
+		r, _ := humago.Unwrap(c)
 		if err := protection.Check(r); err != nil {
-			response.Fail(w, r, http.StatusForbidden, response.CodeForbidden, "请求来源不允许")
+			huma.WriteErr(api, c, http.StatusForbidden, "请求来源不允许")
 			return
 		}
 		next(c)
@@ -51,7 +49,7 @@ func CSRF(protection *http.CrossOriginProtection) func(huma.Context, func(huma.C
 }
 
 // Bound both per-address attempts and concurrent password hashing work.
-func AuthRateLimit() func(huma.Context, func(huma.Context)) {
+func AuthRateLimit(api huma.API) func(huma.Context, func(huma.Context)) {
 	type bucket struct {
 		count int
 		reset time.Time
@@ -60,7 +58,6 @@ func AuthRateLimit() func(huma.Context, func(huma.Context)) {
 	entries := make(map[string]bucket)
 	active := make(chan struct{}, 2)
 	return func(c huma.Context, next func(huma.Context)) {
-		r, w := humago.Unwrap(c)
 		now := time.Now()
 		ip, _, err := net.SplitHostPort(c.RemoteAddr())
 		if err != nil {
@@ -92,6 +89,6 @@ func AuthRateLimit() func(huma.Context, func(huma.Context)) {
 			}
 		}
 		c.SetHeader("Retry-After", "60")
-		response.Fail(w, r, http.StatusTooManyRequests, response.CodeRateLimited, "请求过于频繁，请稍后重试")
+		huma.WriteErr(api, c, http.StatusTooManyRequests, "请求过于频繁，请稍后重试")
 	}
 }

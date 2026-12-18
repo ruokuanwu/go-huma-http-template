@@ -17,7 +17,16 @@ import (
 func init() {
 	// Huma uses the same factory for framework errors and OpenAPI error schemas.
 	huma.NewError = func(status int, msg string, _ ...error) huma.StatusError {
-		if status == http.StatusUnprocessableEntity {
+		switch status {
+		case http.StatusUnauthorized:
+			return response.NewError(status, response.CodeUnauthorized, msg)
+		case http.StatusForbidden:
+			return response.NewError(status, response.CodeForbidden, msg)
+		case http.StatusNotFound:
+			return response.NewError(status, response.CodeRouteNotFound, msg)
+		case http.StatusTooManyRequests:
+			return response.NewError(status, response.CodeRateLimited, msg)
+		case http.StatusUnprocessableEntity:
 			status = http.StatusBadRequest
 		}
 		if status >= 500 {
@@ -40,11 +49,10 @@ func New(auth *controller.Auth, sessions *scs.SessionManager, protection *http.C
 	api := huma.NewGroup(humago.New(mux, config), "/api")
 	api.UseMiddleware(
 		middleware.RequestID,
-		middleware.Logging(logger),
-		middleware.Session(sessions),
-		middleware.CSRF(protection),
+		middleware.Logging(api, logger),
+		middleware.CSRF(api, protection),
 	)
-	limit := huma.Middlewares{middleware.AuthRateLimit()}
+	limit := huma.Middlewares{middleware.AuthRateLimit(api)}
 	const bodyLimit = 16*1024 + 1 // Huma rejects a body at the limit itself.
 	huma.Register(api, huma.Operation{
 		OperationID: "register", Method: http.MethodPost, Path: "/auth/register", Summary: "注册并登录", Tags: []string{"auth"},
@@ -62,8 +70,7 @@ func New(auth *controller.Auth, sessions *scs.SessionManager, protection *http.C
 	}, auth.Logout)
 	// Unmatched requests bypass Huma operations but still need the API middleware chain.
 	notFound := api.Middlewares().Handler(func(c huma.Context) {
-		r, w := humago.Unwrap(c)
-		response.Fail(w, r, http.StatusNotFound, response.CodeRouteNotFound, "路由不存在")
+		huma.WriteErr(api, c, http.StatusNotFound, "路由不存在")
 	})
 	mux.Handle("GET /assets/", http.StripPrefix("/assets/", http.FileServer(http.Dir(filepath.Join(webDir, "assets")))))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -80,7 +87,27 @@ func New(auth *controller.Auth, sessions *scs.SessionManager, protection *http.C
 				return
 			}
 		}
-		response.Fail(w, r, http.StatusNotFound, response.CodeRouteNotFound, "路由不存在")
+		huma.WriteErr(api, humago.NewContext(&huma.Operation{}, r, w), http.StatusNotFound, "路由不存在")
 	})
-	return mux
+	sessions.ErrorFunc = func(w http.ResponseWriter, r *http.Request, err error) {
+		logger.Error("session persistence failed", zap.Error(err))
+		huma.WriteErr(api, humago.NewContext(&huma.Operation{}, r, w), http.StatusInternalServerError, "服务器内部错误")
+		// SCS otherwise resumes the original response after a failed commit.
+		panic(http.ErrAbortHandler)
+	}
+	withSession := sessions.LoadAndSave(mux)
+	root := http.NewServeMux()
+	root.Handle("/", mux)
+	serveAPI := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil && v != http.ErrAbortHandler {
+				panic(v)
+			}
+		}()
+		w.Header().Set("Cache-Control", "no-store")
+		withSession.ServeHTTP(w, r)
+	})
+	root.Handle("/api", serveAPI)
+	root.Handle("/api/", serveAPI)
+	return root
 }

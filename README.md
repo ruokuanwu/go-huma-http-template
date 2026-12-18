@@ -85,7 +85,7 @@ make build
 
 写接口通过 Go 标准库 CrossOriginProtection 检查浏览器来源。Vite 代理保留 Host，同源开发无需关闭检查。登录和注册共享每 IP 每分钟 10 次限制，单进程同时最多执行 2 个认证请求；多实例生产部署应在网关补充统一限流，并正确配置可信反向代理，不能直接信任任意转发 IP。
 
-前端在登录、退出和会话失效时更新缓存与路由，退出清理私有查询。新增私有 API 时通过 `middleware.RequireAuth(sessions, authService)` 挂到 Huma 操作上；前端路由守卫不能替代服务端授权。
+前端在登录、退出和会话失效时更新缓存与路由，退出清理私有查询。新增私有 API 时通过 `middleware.RequireAuth(api, sessions, authService)` 挂到 Huma 操作上；前端路由守卫不能替代服务端授权。
 
 测试覆盖注册、登录、重复邮箱、凭证错误、Session ID 轮换、重启恢复、退出撤销、过期、CSRF、限流和存储故障。Go 测试需要 CGO 与 C 编译器。
 
@@ -198,7 +198,7 @@ web/src/
 
 基础 Zap Logger 由 `internal/pkg/logger.New()` 显式初始化，进程结束时统一 `Sync()`。
 
-中间件统一使用 `func(ctx huma.Context, next func(huma.Context))`，通过 Huma 路由组注册，仅对 `/api` 和 `/api/` 下的请求生效，页面、静态资源和调试文档不经过中间件。执行顺序为 `RequestID → Logging → Session → CSRF`，登录和注册再执行共享限流。
+仅 `/api` 和 `/api/` 下的请求经过 SCS 原生 `sessions.LoadAndSave`，页面、静态资源和调试文档不加载会话。Huma 路由组依次执行 `RequestID → Logging → CSRF`，登录和注册再执行共享限流。中间件用 `huma.WriteErr` 返回错误，Handler 直接返回错误。
 
 RequestID 只负责生成随机 ID，通过 `internal/pkg/requestid` 写入标准请求 context，并设置 `X-Request-ID` 响应头；不依赖 Logger，也不沿用客户端传入的 ID。Logging 从 context 读取 request ID，派生带 `request_id` 的子 Logger 并写回请求 context，然后在请求结束时记录访问日志。
 

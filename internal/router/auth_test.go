@@ -1,12 +1,15 @@
 package router_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"example.com/go-http-template/internal/controller"
 	"example.com/go-http-template/internal/db"
@@ -49,10 +52,13 @@ func TestAuthenticationLifecycle(t *testing.T) {
 	newHandler := func(sm *scs.SessionManager) http.Handler {
 		r := http.NewServeMux()
 		r.Handle("/", router.New(controller.NewAuth(auth, sm), sm, http.NewCrossOriginProtection(), zap.NewNop(), t.TempDir(), false))
-		private := huma.Middlewares{middleware.Session(sm), middleware.RequireAuth(sm, auth)}.Handler(func(c huma.Context) { c.SetStatus(http.StatusOK) })
-		r.HandleFunc("GET /api/private", func(w http.ResponseWriter, r *http.Request) {
-			private(humago.NewContext(&huma.Operation{}, r, w))
+		private := http.NewServeMux()
+		api := humago.New(private, huma.DefaultConfig("Private", "1"))
+		api.UseMiddleware(middleware.RequireAuth(api, sm, auth))
+		huma.Get(api, "/api/private", func(context.Context, *struct{}) (*struct{ Body struct{} }, error) {
+			return &struct{ Body struct{} }{}, nil
 		})
+		r.Handle("GET /api/private", sm.LoadAndSave(private))
 		return r
 	}
 	handler := newHandler(manager)
@@ -185,5 +191,40 @@ func TestAuthRateLimit(t *testing.T) {
 		if w.Code != want {
 			t.Fatalf("attempt %d: got %d", i+1, w.Code)
 		}
+	}
+}
+
+type failedStore struct{}
+
+func (failedStore) Find(string) ([]byte, bool, error)      { return nil, false, nil }
+func (failedStore) Commit(string, []byte, time.Time) error { return errors.New("database unavailable") }
+func (failedStore) Delete(string) error                    { return nil }
+
+func TestSessionCommitFailureDoesNotPublishSuccess(t *testing.T) {
+	sm := scs.New()
+	sm.Store = failedStore{}
+	database, err := db.Open(filepath.Join(t.TempDir(), "auth.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := database.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	auth, err := service.NewAuth(repository.NewUser(database))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := router.New(controller.NewAuth(auth, sm), sm, http.NewCrossOriginProtection(), zap.NewNop(), t.TempDir(), false)
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("POST", "/api/auth/register", strings.NewReader(`{"name":"Alex","email":"alex@example.com","password":"password123"}`))
+	r.Header.Set("Content-Type", "application/json")
+	handler.ServeHTTP(w, r)
+	var result struct {
+		Code int `json:"code"`
+	}
+	if w.Code != 500 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Code != 10000 || len(w.Result().Cookies()) != 0 {
+		t.Fatalf("commit failure leaked success: %d %s", w.Code, w.Body.String())
 	}
 }

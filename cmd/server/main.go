@@ -13,7 +13,6 @@ import (
 	"example.com/go-http-template/internal/controller"
 	"example.com/go-http-template/internal/db"
 	logpkg "example.com/go-http-template/internal/pkg/logger"
-	"example.com/go-http-template/internal/pkg/response"
 	"example.com/go-http-template/internal/repository"
 	"example.com/go-http-template/internal/router"
 	"example.com/go-http-template/internal/service"
@@ -66,10 +65,6 @@ func run(logger *zap.Logger) error {
 	sessions.Cookie.Secure = cfg.CookieSecure
 	sessions.Cookie.SameSite = http.SameSiteLaxMode
 	sessions.Cookie.Persist = true
-	sessions.ErrorFunc = func(w http.ResponseWriter, r *http.Request, err error) {
-		logger.Error("session persistence failed", zap.Error(err))
-		response.Fail(w, r, http.StatusInternalServerError, response.CodeInternalError, "服务器内部错误")
-	}
 	protection := http.NewCrossOriginProtection()
 	for _, origin := range cfg.TrustedOrigins {
 		if err := protection.AddTrustedOrigin(origin); err != nil {
