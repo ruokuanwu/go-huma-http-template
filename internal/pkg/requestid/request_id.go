@@ -2,11 +2,13 @@ package requestid
 
 import (
 	"context"
-	"crypto/rand"
+	"fmt"
+
+	"github.com/google/uuid"
 )
 
 func New() string {
-	return rand.Text()
+	return fmt.Sprintf("huma-%s", uuid.New().String())
 }
 
 type contextKey struct{}
