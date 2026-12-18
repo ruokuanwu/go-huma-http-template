@@ -173,13 +173,18 @@ func TestAuthenticationLifecycle(t *testing.T) {
 func TestAPIMiddlewareScope(t *testing.T) {
 	sm := scs.New()
 	handler := router.New(controller.NewAuth(nil, sm), sm, http.NewCrossOriginProtection(), zap.NewNop(), t.TempDir(), true)
-	for _, path := range []string{"/api", "/api/missing", "/api/auth/session", "/", "/apiary", "/assets/missing.js", "/docs", "/openapi.json"} {
+	for _, path := range []string{"/api", "/api/missing", "/api/auth/session", "/", "/apiary", "/assets/missing.js", "/missing.js", "/docs", "/openapi.json"} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
-		if path != "/api/auth/session" && path != "/docs" && path != "/openapi.json" {
-			checkError(t, w, "10004")
-		}
 		api := path == "/api" || strings.HasPrefix(path, "/api/")
+		switch path {
+		case "/api", "/api/missing":
+			checkError(t, w, "10004")
+		case "/", "/apiary", "/assets/missing.js", "/missing.js":
+			if w.Code != http.StatusNotFound || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") {
+				t.Errorf("%s: expected plain-text 404, got %d %s", path, w.Code, w.Body.String())
+			}
+		}
 		if (w.Header().Get("X-Request-ID") != "") != api || (w.Header().Get("Vary") == "Cookie") != api {
 			t.Errorf("%s: unexpected middleware headers: %v", path, w.Header())
 		}
