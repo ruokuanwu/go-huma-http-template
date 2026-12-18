@@ -53,6 +53,9 @@ func (s *Auth) Register(ctx context.Context, name, email, password string) (mode
 		return model.User{}, eris.Wrapf(err, "hash password")
 	}
 	user, err := s.repository.Create(ctx, model.User{Name: name, Email: email, PasswordHash: hash})
+	if eris.Is(err, gorm.ErrDuplicatedKey) {
+		return model.User{}, ErrEmailTaken
+	}
 	return user, eris.Wrapf(err, "register user")
 }
 

@@ -193,7 +193,7 @@ web/src/
 
 认证与服务端会话由 TanStack Query 管理，局部状态保留在组件内；Dashboard 主题通过 Context 和 `localStorage` 管理。当前支持邮箱密码注册、登录和退出，尚未提供 OAuth、邮箱验证、密码找回或角色权限管理。前端任务模块暂时保留，其请求因后端接口移除而返回 404。资源目录在有实际资源时再创建，不预建空目录。
 
-调用关系：HTTP → controller → service → repository → SQLite。数据访问接口定义在使用方 service 中；未添加无用途的通用工具层。
+调用关系：HTTP → controller → service → repository → SQLite。数据访问接口定义在使用方 service 中。repository 原样返回 GORM 错误，不依赖 service；由 service 将数据库错误映射为业务错误。
 
 ## 请求日志
 
