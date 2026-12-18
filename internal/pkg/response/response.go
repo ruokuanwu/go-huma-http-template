@@ -8,12 +8,12 @@ import (
 )
 
 const (
-	CodeInternalError  = "10000"
-	CodeInvalidRequest = "10001"
-	CodeRouteNotFound  = "10004"
-	CodeUnauthorized   = "30001"
-	CodeForbidden      = "30004"
-	CodeRateLimited    = "30005"
+	CodeInternalError  = "internal_error"
+	CodeInvalidRequest = "invalid_request"
+	CodeRouteNotFound  = "route_not_found"
+	CodeUnauthorized   = "login_required"
+	CodeForbidden      = "forbidden"
+	CodeRateLimited    = "rate_limited"
 )
 
 type ErrorResponse struct {

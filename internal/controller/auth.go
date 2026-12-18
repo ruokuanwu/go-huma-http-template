@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	codeInvalidCredentials  = "30002"
-	codeEmailTaken          = "30003"
-	codeInvalidRegistration = "30006"
+	CodeInvalidCredentials  = "invalid_credentials"
+	CodeEmailTaken          = "email_taken"
+	CodeInvalidRegistration = "invalid_registration"
 )
 
 type Auth struct {
@@ -82,11 +82,11 @@ func (h *Auth) Logout(ctx context.Context, _ *dto.LogoutInput) (*dto.LogoutOutpu
 func authError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, service.ErrInvalidRegistration):
-		return response.NewError(http.StatusBadRequest, codeInvalidRegistration, service.ErrInvalidRegistration.Error())
+		return response.NewError(http.StatusBadRequest, CodeInvalidRegistration, service.ErrInvalidRegistration.Error())
 	case errors.Is(err, service.ErrInvalidCredentials):
-		return response.NewError(http.StatusUnauthorized, codeInvalidCredentials, service.ErrInvalidCredentials.Error())
+		return response.NewError(http.StatusUnauthorized, CodeInvalidCredentials, service.ErrInvalidCredentials.Error())
 	case errors.Is(err, service.ErrEmailTaken):
-		return response.NewError(http.StatusConflict, codeEmailTaken, service.ErrEmailTaken.Error())
+		return response.NewError(http.StatusConflict, CodeEmailTaken, service.ErrEmailTaken.Error())
 	default:
 		logger.FromContext(ctx).Error("authentication failed", zap.Error(err))
 		return response.NewError(http.StatusInternalServerError, response.CodeInternalError, "服务器内部错误")

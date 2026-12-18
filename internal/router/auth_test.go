@@ -106,17 +106,17 @@ func TestAuthenticationLifecycle(t *testing.T) {
 	} {
 		w := request(route.method, route.path, "", nil, "")
 		check(w, http.StatusNotFound)
-		checkError(t, w, "10004")
+		checkError(t, w, "route_not_found")
 	}
 	invalid := request("POST", "/api/auth/register", `{}`, nil, "")
 	check(invalid, http.StatusUnprocessableEntity)
-	checkError(t, invalid, "10001")
+	checkError(t, invalid, "invalid_request")
 	registration := request("POST", "/api/auth/register", `{"name":"Alex","email":"long@example.com","password":"`+strings.Repeat("😀", 65)+`"}`, nil, "")
 	check(registration, 400)
-	checkError(t, registration, "30006")
+	checkError(t, registration, "invalid_registration")
 	forbidden := request("POST", "/api/auth/login", `{}`, nil, "https://evil.example")
 	check(forbidden, 403)
-	checkError(t, forbidden, "30004")
+	checkError(t, forbidden, "forbidden")
 	registered := request("POST", "/api/auth/register", `{"name":"Alex","email":" Alex@Example.com ","password":"password123"}`, nil, "")
 	check(registered, 201)
 	cookies := registered.Result().Cookies()
@@ -132,7 +132,7 @@ func TestAuthenticationLifecycle(t *testing.T) {
 	for _, email := range []string{"alex@example.com", "missing@example.com"} {
 		w := request("POST", "/api/auth/login", `{"email":"`+email+`","password":"wrong-password"}`, nil, "")
 		check(w, 401)
-		checkError(t, w, "30002")
+		checkError(t, w, "invalid_credentials")
 	}
 	// A new manager with the same SQLite store simulates process restart.
 	manager = newManager()
@@ -182,7 +182,7 @@ func TestAPIMiddlewareScope(t *testing.T) {
 		api := path == "/api" || strings.HasPrefix(path, "/api/")
 		switch path {
 		case "/api", "/api/missing":
-			checkError(t, w, "10004")
+			checkError(t, w, "route_not_found")
 		case "/api/openapi.json":
 			if w.Code != 200 || !strings.Contains(w.Body.String(), `"/api/auth/login"`) || !strings.Contains(w.Body.String(), `"422"`) {
 				t.Fatal("missing API operations or validation responses in OpenAPI document")
@@ -215,7 +215,7 @@ func TestAuthRateLimit(t *testing.T) {
 		want := http.StatusUnprocessableEntity
 		if i == 10 {
 			want = http.StatusTooManyRequests
-			checkError(t, w, "30005")
+			checkError(t, w, "rate_limited")
 		}
 		if w.Code != want {
 			t.Fatalf("attempt %d: got %d", i+1, w.Code)
@@ -250,7 +250,7 @@ func TestSessionCommitFailureDoesNotPublishSuccess(t *testing.T) {
 	r := httptest.NewRequest("POST", "/api/auth/register", strings.NewReader(`{"name":"Alex","email":"alex@example.com","password":"password123"}`))
 	r.Header.Set("Content-Type", "application/json")
 	handler.ServeHTTP(w, r)
-	checkError(t, w, "10000")
+	checkError(t, w, "internal_error")
 	if w.Code != 500 || len(w.Result().Cookies()) != 0 {
 		t.Fatalf("commit failure leaked success: %d %s", w.Code, w.Body.String())
 	}

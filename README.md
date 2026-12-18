@@ -79,7 +79,7 @@ make build
 | GET | `/api/auth/session` | 200，`data: {user:{id,name,email}}` 或未登录时 `data: null` |
 | POST | `/api/auth/logout` | 200，销毁当前会话并删除 Cookie |
 
-认证相关错误码：`30001` 未登录（401）、`30002` 邮箱或密码错误（401）、`30003` 邮箱冲突（409）、`30004` 来源不允许（403）、`30005` 请求过于频繁（429）、`30006` 注册信息格式无效（400）。
+认证相关错误码：`login_required` 未登录（401）、`invalid_credentials` 邮箱或密码错误（401）、`email_taken` 邮箱冲突（409）、`forbidden` 来源不允许（403）、`rate_limited` 请求过于频繁（429）、`invalid_registration` 注册信息格式无效（400）。
 
 密码使用带随机盐的 Argon2id 哈希；邮箱去除首尾空白并统一小写。Session ID 在登录时轮换，会话保存在 SQLite，服务重启后仍有效。Cookie 使用 HttpOnly、SameSite=Lax，生产保持 Secure。Session 数据提交成功后才发布 API 响应，存储故障不会返回成功 JSON。
 
@@ -115,13 +115,13 @@ make build
 JSON API 成功响应由 `dto.Success(data)` 构造，固定包含 `data`、`code: "success"` 和 `message: ""`。仅 `/api` 和 `/api/` 下的错误响应统一为 JSON，仅包含字符串 `code` 和公开的字符串 `message`，不包含 `data`。公共错误码定义在 `internal/pkg/response`，业务错误码由对应 controller 定义，不替代 HTTP 状态码。
 
 - 未登录会话：`{"data":null,"code":"success","message":""}`。
-- 错误示例：HTTP 404，`{"code":"10004","message":"路由不存在"}`。
+- 错误示例：HTTP 404，`{"code":"route_not_found","message":"路由不存在"}`。
 
 | 错误码 | 含义 | HTTP 状态 |
 |---|---|---|
-| `10000` | 内部错误 | 500 |
-| `10001` | 请求格式错误、超时、请求体过大、媒体类型不支持或参数校验失败 | 400、408、413、415、422 |
-| `10004` | 路由不存在 | 404 |
+| `internal_error` | 内部错误 | 500 |
+| `invalid_request` | 请求格式错误、超时、请求体过大、媒体类型不支持或参数校验失败 | 400、408、413、415、422 |
+| `route_not_found` | 路由不存在 | 404 |
 
 `internal/dto` 使用具名 `Input`，有请求体时用内联 `Body struct` 声明，无请求参数时使用空结构体。成功响应通过类型别名复用 `Output[T]`（如 `type SignInOutput = Output[UserResponse]`），由 `T` 指定 `data` 类型，统一包含 `code` 和 `message`，不直接返回 GORM 模型。HTML 和静态资源使用标准库默认响应。
 
