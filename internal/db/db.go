@@ -1,10 +1,14 @@
 package db
 
 import (
+	"context"
+	"database/sql"
+	"embed"
+	"io/fs"
 	"os"
 	"path/filepath"
 
-	"example.com/go-http-template/internal/model"
+	"github.com/pressly/goose/v3"
 	"github.com/rotisserie/eris"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -24,19 +28,25 @@ func Open(path string) (*gorm.DB, error) {
 		return nil, eris.Wrapf(err, "get database connection")
 	}
 	connection.SetMaxOpenConns(1)
-	if err := database.AutoMigrate(&model.User{}); err != nil {
+	if err := migrate(connection); err != nil {
 		_ = connection.Close()
 		return nil, eris.Wrapf(err, "migrate database")
 	}
-	if err := database.Exec(`CREATE TABLE IF NOT EXISTS sessions (
-		token TEXT PRIMARY KEY, data BLOB NOT NULL, expiry REAL NOT NULL
-	)`).Error; err != nil {
-		_ = connection.Close()
-		return nil, eris.Wrapf(err, "migrate sessions")
-	}
-	if err := database.Exec(`CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions(expiry)`).Error; err != nil {
-		_ = connection.Close()
-		return nil, eris.Wrapf(err, "index sessions")
-	}
 	return database, nil
+}
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+func migrate(connection *sql.DB) error {
+	files, err := fs.Sub(migrations, "migrations")
+	if err != nil {
+		return err
+	}
+	provider, err := goose.NewProvider(goose.DialectSQLite3, connection, files)
+	if err != nil {
+		return err
+	}
+	_, err = provider.Up(context.Background())
+	return err
 }
