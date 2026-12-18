@@ -17,7 +17,7 @@ func RateLimit(api huma.API, limiter *ratelimit.Limiter) func(huma.Context, func
 		release, ok := limiter.TryAcquire(ip)
 		if !ok {
 			c.SetHeader("Retry-After", "60")
-			huma.WriteErr(api, c, http.StatusTooManyRequests, "请求过于频繁，请稍后重试")
+			huma.WriteErr(api, c, http.StatusTooManyRequests, "Too many requests. Please try again later.")
 			return
 		}
 		defer release()

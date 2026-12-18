@@ -56,14 +56,14 @@ func (h *Auth) signIn(ctx context.Context, user model.User) (*dto.SignInOutput, 
 func (h *Auth) Me(ctx context.Context, _ *dto.MeInput) (*dto.MeOutput, error) {
 	id, ok := h.sessions.Get(ctx, "userID").(uint)
 	if !ok {
-		return nil, response.NewError(http.StatusUnauthorized, response.CodeUnauthorized, "请先登录")
+		return nil, response.NewError(http.StatusUnauthorized, response.CodeUnauthorized, "Please log in first")
 	}
 	user, err := h.service.User(ctx, id)
 	if eris.Is(err, service.ErrUserNotFound) {
 		if err := h.sessions.Destroy(ctx); err != nil {
 			return nil, authError(ctx, eris.Wrapf(err, "destroy invalid session"))
 		}
-		return nil, response.NewError(http.StatusUnauthorized, response.CodeUnauthorized, "请先登录")
+		return nil, response.NewError(http.StatusUnauthorized, response.CodeUnauthorized, "Please log in first")
 	}
 	if err != nil {
 		return nil, authError(ctx, err)
@@ -88,6 +88,6 @@ func authError(ctx context.Context, err error) error {
 		return response.NewError(http.StatusConflict, CodeEmailTaken, service.ErrEmailTaken.Error())
 	default:
 		logger.FromContext(ctx).Error("authentication failed", zap.Error(err))
-		return response.NewError(http.StatusInternalServerError, response.CodeInternalError, "服务器内部错误")
+		return response.NewError(http.StatusInternalServerError, response.CodeInternalError, "Internal server error")
 	}
 }

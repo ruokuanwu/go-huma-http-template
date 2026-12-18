@@ -38,13 +38,13 @@ var ConfigureHuma = sync.OnceFunc(func() {
 		case http.StatusForbidden:
 			return NewError(status, CodeForbidden, msg)
 		case http.StatusNotFound:
-			return NewError(status, CodeRouteNotFound, "路由不存在")
+			return NewError(status, CodeRouteNotFound, "Route not found")
 		case http.StatusTooManyRequests:
 			return NewError(status, CodeRateLimited, msg)
 		}
 		if status >= 500 {
-			return NewError(status, CodeInternalError, "服务器内部错误")
+			return NewError(status, CodeInternalError, "Internal server error")
 		}
-		return NewError(status, CodeInvalidRequest, "无效的请求内容")
+		return NewError(status, CodeInvalidRequest, "Invalid request body")
 	}
 })

@@ -114,8 +114,8 @@ make build
 当前提供的接口见上方认证表。原 `/api/todos` 及其子路径均返回路由不存在（404）。
 JSON API 成功响应由 `dto.Success(data)` 构造，固定包含 `data`、`code: "success"` 和 `message: ""`。仅 `/api` 和 `/api/` 下的错误响应统一为 JSON，仅包含字符串 `code` 和公开的字符串 `message`，不包含 `data`。公共错误码定义在 `internal/pkg/response`，业务错误码由对应 controller 定义，不替代 HTTP 状态码。
 
-- 未登录访问 `/api/auth/me`：HTTP 401，`{"code":"login_required","message":"请先登录"}`。
-- 错误示例：HTTP 404，`{"code":"route_not_found","message":"路由不存在"}`。
+- 未登录访问 `/api/auth/me`：HTTP 401，`{"code":"login_required","message":"Please log in first"}`。
+- 错误示例：HTTP 404，`{"code":"route_not_found","message":"Route not found"}`。
 
 | 错误码 | 含义 | HTTP 状态 |
 |---|---|---|

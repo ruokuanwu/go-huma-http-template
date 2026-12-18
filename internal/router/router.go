@@ -40,7 +40,7 @@ func New(auth *controller.Auth, sessions *scs.SessionManager, protection *http.C
 
 	// Unmatched requests do not enter Huma's operation middleware.
 	notFound := api.Middlewares().Handler(func(c huma.Context) {
-		huma.WriteErr(api, c, http.StatusNotFound, "路由不存在")
+		huma.WriteErr(api, c, http.StatusNotFound, "Route not found")
 	})
 	apiMux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		notFound(humago.NewContext(&huma.Operation{}, r, w))
@@ -48,7 +48,7 @@ func New(auth *controller.Auth, sessions *scs.SessionManager, protection *http.C
 
 	sessions.ErrorFunc = func(w http.ResponseWriter, r *http.Request, err error) {
 		logger.Error("session persistence failed", zap.Error(err))
-		huma.WriteErr(api, humago.NewContext(&huma.Operation{}, r, w), http.StatusInternalServerError, "服务器内部错误")
+		huma.WriteErr(api, humago.NewContext(&huma.Operation{}, r, w), http.StatusInternalServerError, "Internal server error")
 		// SCS would otherwise resume writing the original response after a failed commit.
 		panic(http.ErrAbortHandler)
 	}

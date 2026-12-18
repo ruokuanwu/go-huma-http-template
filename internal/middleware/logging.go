@@ -22,7 +22,7 @@ func Logging(api huma.API, base *zap.Logger) func(huma.Context, func(huma.Contex
 				}
 				log.Error("request panic", zap.Any("panic", recovered), zap.Stack("stack"))
 				if c.Status() == 0 {
-					huma.WriteErr(api, c, http.StatusInternalServerError, "服务器内部错误")
+					huma.WriteErr(api, c, http.StatusInternalServerError, "Internal server error")
 				}
 			}
 			log.Info("http request", zap.String("method", c.Method()), zap.String("path", c.URL().Path), zap.Int("status", c.Status()), zap.Duration("duration", time.Since(start)))

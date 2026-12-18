@@ -14,10 +14,10 @@ import (
 )
 
 var (
-	ErrUserNotFound        = eris.New("用户不存在")
-	ErrInvalidCredentials  = eris.New("邮箱或密码错误")
-	ErrEmailTaken          = eris.New("邮箱已被注册")
-	ErrInvalidRegistration = eris.New("姓名、邮箱或密码格式无效")
+	ErrUserNotFound        = eris.New("User not found")
+	ErrInvalidCredentials  = eris.New("Incorrect email or password")
+	ErrEmailTaken          = eris.New("Email already registered")
+	ErrInvalidRegistration = eris.New("Invalid name, email, or password format")
 )
 
 type UserRepository interface {
