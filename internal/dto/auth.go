@@ -35,14 +35,6 @@ func NewUserResponse(user model.User) UserResponse {
 	return UserResponse{ID: user.ID, Name: user.Name, Email: user.Email}
 }
 
-type SignInOutput struct {
-	Body struct {
-		Data    UserResponse `json:"data"`
-		Code    int          `json:"code"`
-		Message string       `json:"message"`
-	}
-}
-
 type NullableSession struct {
 	User UserResponse `json:"user"`
 }
@@ -55,18 +47,6 @@ func (NullableSession) Schema(r huma.Registry) *huma.Schema {
 	}}
 }
 
-type SessionOutput struct {
-	Body struct {
-		Data    *NullableSession `json:"data"`
-		Code    int              `json:"code"`
-		Message string           `json:"message"`
-	}
-}
-
-type LogoutOutput struct {
-	Body struct {
-		Data    struct{} `json:"data"`
-		Code    int      `json:"code"`
-		Message string   `json:"message"`
-	}
-}
+type SignInOutput = Output[UserResponse]
+type SessionOutput = Output[*NullableSession]
+type LogoutOutput = Output[struct{}]

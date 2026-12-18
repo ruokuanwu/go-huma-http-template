@@ -123,7 +123,7 @@ JSON API 成功响应固定包含 `data`、`code: 0` 和 `message: ""`。仅 `/a
 | `10001` | 请求格式错误、超时、请求体过大、媒体类型不支持或参数校验失败 | 400、408、413、415、422 |
 | `10004` | 路由不存在 | 404 |
 
-`internal/dto` 统一使用具名 `Input` 和 `Output`，有请求体或响应体时用内联 `Body struct` 声明，无请求参数时使用空结构体。成功响应在 `Body` 中直接声明 `data`、`code` 和 `message` 字段，不直接返回 GORM 模型。HTML 和静态资源使用标准库默认响应。
+`internal/dto` 使用具名 `Input`，有请求体时用内联 `Body struct` 声明，无请求参数时使用空结构体。成功响应通过类型别名复用 `Output[T]`（如 `type SignInOutput = Output[UserResponse]`），由 `T` 指定 `data` 类型，统一包含 `code` 和 `message`，不直接返回 GORM 模型。HTML 和静态资源使用标准库默认响应。
 
 ## OpenAPI 文档
 
