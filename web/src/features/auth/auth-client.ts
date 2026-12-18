@@ -32,7 +32,7 @@ export const authClient = {
 export const sessionQueryOptions = queryOptions({
   queryKey: sessionKey,
   queryFn: ({ signal }) => authClient.me(signal),
-  staleTime: 0,
+  staleTime: 30_000,
   retry: false,
 });
 
