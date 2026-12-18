@@ -53,22 +53,22 @@ func (h *Auth) signIn(ctx context.Context, user model.User) (*dto.SignInOutput, 
 	return dto.Success(dto.NewUserResponse(user)), nil
 }
 
-func (h *Auth) Session(ctx context.Context, _ *dto.SessionInput) (*dto.SessionOutput, error) {
+func (h *Auth) Me(ctx context.Context, _ *dto.MeInput) (*dto.MeOutput, error) {
 	id, ok := h.sessions.Get(ctx, "userID").(uint)
 	if !ok {
-		return dto.Success[*dto.NullableSession](nil), nil
+		return nil, response.NewError(http.StatusUnauthorized, response.CodeUnauthorized, "请先登录")
 	}
 	user, err := h.service.User(ctx, id)
 	if errors.Is(err, service.ErrUserNotFound) {
 		if err := h.sessions.Destroy(ctx); err != nil {
 			return nil, authError(ctx, err)
 		}
-		return dto.Success[*dto.NullableSession](nil), nil
+		return nil, response.NewError(http.StatusUnauthorized, response.CodeUnauthorized, "请先登录")
 	}
 	if err != nil {
 		return nil, authError(ctx, err)
 	}
-	return dto.Success(&dto.NullableSession{User: dto.NewUserResponse(user)}), nil
+	return dto.Success(dto.NewUserResponse(user)), nil
 }
 
 func (h *Auth) Logout(ctx context.Context, _ *dto.LogoutInput) (*dto.LogoutOutput, error) {

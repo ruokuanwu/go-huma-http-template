@@ -76,7 +76,7 @@ make build
 |---|---|---|
 | POST | `/api/auth/register` | `{name,email,password}`；201，注册并自动登录 |
 | POST | `/api/auth/login` | `{email,password}`；200，登录 |
-| GET | `/api/auth/session` | 200，`data: {user:{id,name,email}}` 或未登录时 `data: null` |
+| GET | `/api/auth/me` | 200，`data: {id,name,email}`；未登录时返回 401 |
 | POST | `/api/auth/logout` | 200，销毁当前会话并删除 Cookie |
 
 认证相关错误码：`login_required` 未登录（401）、`invalid_credentials` 邮箱或密码错误（401）、`email_taken` 邮箱冲突（409）、`forbidden` 来源不允许（403）、`rate_limited` 请求过于频繁（429）、`invalid_registration` 注册信息格式无效（400）。
@@ -114,7 +114,7 @@ make build
 当前提供的接口见上方认证表。原 `/api/todos` 及其子路径均返回路由不存在（404）。
 JSON API 成功响应由 `dto.Success(data)` 构造，固定包含 `data`、`code: "success"` 和 `message: ""`。仅 `/api` 和 `/api/` 下的错误响应统一为 JSON，仅包含字符串 `code` 和公开的字符串 `message`，不包含 `data`。公共错误码定义在 `internal/pkg/response`，业务错误码由对应 controller 定义，不替代 HTTP 状态码。
 
-- 未登录会话：`{"data":null,"code":"success","message":""}`。
+- 未登录访问 `/api/auth/me`：HTTP 401，`{"code":"login_required","message":"请先登录"}`。
 - 错误示例：HTTP 404，`{"code":"route_not_found","message":"路由不存在"}`。
 
 | 错误码 | 含义 | HTTP 状态 |

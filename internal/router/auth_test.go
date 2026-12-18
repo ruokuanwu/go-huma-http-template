@@ -137,9 +137,14 @@ func TestAuthenticationLifecycle(t *testing.T) {
 	// A new manager with the same SQLite store simulates process restart.
 	manager = newManager()
 	handler = newHandler(manager)
-	w := request("GET", "/api/auth/session", "", cookie, "")
+	w := request("GET", "/api/auth/me", "", cookie, "")
 	check(w, 200)
-	if !strings.Contains(w.Body.String(), "alex@example.com") || w.Header().Get("Cache-Control") != "no-store" {
+	var me struct {
+		Data struct {
+			Email string `json:"email"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &me); err != nil || me.Data.Email != "alex@example.com" || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal(w.Body.String())
 	}
 	login := request("POST", "/api/auth/login", `{"email":"alex@example.com","password":"password123"}`, cookie, "")
@@ -151,14 +156,9 @@ func TestAuthenticationLifecycle(t *testing.T) {
 	check(request("GET", "/api/private", "", cookie, ""), 401)
 	check(request("POST", "/api/auth/logout", "", newCookie, ""), 200)
 	check(request("GET", "/api/private", "", newCookie, ""), 401)
-	w = request("GET", "/api/auth/session", "", newCookie, "")
-	var anonymous struct {
-		Data any    `json:"data"`
-		Code string `json:"code"`
-	}
-	if err := json.Unmarshal(w.Body.Bytes(), &anonymous); err != nil || anonymous.Data != nil || anonymous.Code != "success" {
-		t.Fatal(w.Body.String())
-	}
+	w = request("GET", "/api/auth/me", "", newCookie, "")
+	check(w, 401)
+	checkError(t, w, "login_required")
 	// Expired records must not authenticate.
 	login = request("POST", "/api/auth/login", `{"email":"alex@example.com","password":"password123"}`, nil, "")
 	check(login, 200)
@@ -170,18 +170,18 @@ func TestAuthenticationLifecycle(t *testing.T) {
 	if err := connection.Close(); err != nil {
 		t.Fatal(err)
 	}
-	check(request("GET", "/api/auth/session", "", login.Result().Cookies()[0], ""), 500)
+	check(request("GET", "/api/auth/me", "", login.Result().Cookies()[0], ""), 500)
 }
 
 func TestAPIMiddlewareScope(t *testing.T) {
 	sm := scs.New()
 	handler := router.New(controller.NewAuth(nil, sm), sm, http.NewCrossOriginProtection(), zap.NewNop(), t.TempDir(), true)
-	for _, path := range []string{"/api", "/api/missing", "/api/auth/session", "/", "/apiary", "/assets/missing.js", "/missing.js", "/docs", "/openapi.json", "/api/docs", "/api/openapi.json"} {
+	for _, path := range []string{"/api", "/api/missing", "/api/auth/session", "/api/auth/me", "/", "/apiary", "/assets/missing.js", "/missing.js", "/docs", "/openapi.json", "/api/docs", "/api/openapi.json"} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		api := path == "/api" || strings.HasPrefix(path, "/api/")
 		switch path {
-		case "/api", "/api/missing":
+		case "/api", "/api/missing", "/api/auth/session":
 			checkError(t, w, "route_not_found")
 		case "/api/openapi.json":
 			if w.Code != 200 || !strings.Contains(w.Body.String(), `"/api/auth/login"`) || !strings.Contains(w.Body.String(), `"422"`) {

@@ -1,11 +1,6 @@
 package dto
 
-import (
-	"reflect"
-
-	"example.com/go-http-template/internal/model"
-	"github.com/danielgtaylor/huma/v2"
-)
+import "example.com/go-http-template/internal/model"
 
 type RegisterInput struct {
 	Body struct {
@@ -22,7 +17,7 @@ type LoginInput struct {
 	}
 }
 
-type SessionInput struct{}
+type MeInput struct{}
 type LogoutInput struct{}
 
 type UserResponse struct {
@@ -35,18 +30,6 @@ func NewUserResponse(user model.User) UserResponse {
 	return UserResponse{ID: user.ID, Name: user.Name, Email: user.Email}
 }
 
-type NullableSession struct {
-	User UserResponse `json:"user"`
-}
-
-func (NullableSession) Schema(r huma.Registry) *huma.Schema {
-	type SessionResponse NullableSession
-	return &huma.Schema{AnyOf: []*huma.Schema{
-		r.Schema(reflect.TypeFor[SessionResponse](), true, ""),
-		{Type: "null"},
-	}}
-}
-
 type SignInOutput = Output[UserResponse]
-type SessionOutput = Output[*NullableSession]
+type MeOutput = Output[UserResponse]
 type LogoutOutput = Output[struct{}]

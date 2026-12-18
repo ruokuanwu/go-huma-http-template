@@ -26,8 +26,8 @@ func registerAuth(api huma.API, auth *controller.Auth) {
 		MaxBodyBytes: bodyLimit, Middlewares: limit, Errors: []int{400, 401, 403, 408, 413, 415, 429},
 	}, auth.Login)
 	huma.Register(api, huma.Operation{
-		OperationID: "session", Method: http.MethodGet, Path: "/auth/session", Summary: "当前会话，未登录时 data 为 null", Tags: []string{"auth"}, Errors: []int{500},
-	}, auth.Session)
+		OperationID: "me", Method: http.MethodGet, Path: "/auth/me", Summary: "获取当前用户", Tags: []string{"auth"}, Errors: []int{401, 500},
+	}, auth.Me)
 	huma.Register(api, huma.Operation{
 		OperationID: "logout", Method: http.MethodPost, Path: "/auth/logout", Summary: "退出并撤销当前会话", Tags: []string{"auth"}, Errors: []int{403},
 	}, auth.Logout)
