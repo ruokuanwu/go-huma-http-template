@@ -120,7 +120,7 @@ JSON API 成功响应固定包含 `data`、`code: 0` 和 `message: ""`。仅 `/a
 | 错误码 | 含义 | HTTP 状态 |
 |---|---|---|
 | `10000` | 内部错误 | 500 |
-| `10001` | 请求参数错误 | 400 |
+| `10001` | 请求格式错误、超时、请求体过大、媒体类型不支持或参数校验失败 | 400、408、413、415、422 |
 | `10004` | 路由不存在 | 404 |
 
 `internal/dto` 统一使用具名 `Input` 和 `Output`，有请求体或响应体时用内联 `Body struct` 声明，无请求参数时使用空结构体。成功响应在 `Body` 中直接声明 `data`、`code` 和 `message` 字段，不直接返回 GORM 模型。HTML 和静态资源使用标准库默认响应。
@@ -135,7 +135,7 @@ DEBUG=true make dev-api
 
 从后端端口访问 [交互文档](http://localhost:8080/docs)、[OpenAPI JSON](http://localhost:8080/openapi.json) 或 [OpenAPI YAML](http://localhost:8080/openapi.yaml)。
 
-文档路由默认关闭，关闭时返回现有的 404 JSON 响应。生产环境保持关闭；如需开放，应通过网关限制访问。开关只控制路由注册，不提供认证。
+文档路由默认关闭，关闭时返回标准库的 404 响应。生产环境保持关闭；如需开放，应通过网关限制访问。开关只控制路由注册，不提供认证。
 
 ## 目录结构
 
@@ -198,7 +198,7 @@ web/src/
 
 基础 Zap Logger 由 `internal/pkg/logger.New()` 显式初始化，进程结束时统一 `Sync()`。
 
-仅 `/api` 和 `/api/` 下的请求经过 SCS 原生 `sessions.LoadAndSave`，页面、静态资源和调试文档不加载会话。Huma 路由组依次执行 `RequestID → Logging → CSRF`，登录和注册再执行共享限流。中间件用 `huma.WriteErr` 返回错误，Handler 直接返回错误。
+主路由仅将 `/api` 和 `/api/` 交给 `sessions.LoadAndSave(apiMux)`，由 SCS 负责加载会话、提交和更新 Cookie。API 路由及未匹配请求执行 Huma 中间件 `RequestID → Logging → CSRF`，登录和注册再执行共享限流。页面、静态资源和调试文档不加载会话。
 
 RequestID 只负责生成随机 ID，通过 `internal/pkg/requestid` 写入标准请求 context，并设置 `X-Request-ID` 响应头；不依赖 Logger，也不沿用客户端传入的 ID。Logging 从 context 读取 request ID，派生带 `request_id` 的子 Logger 并写回请求 context，然后在请求结束时记录访问日志。
 

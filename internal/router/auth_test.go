@@ -106,7 +106,7 @@ func TestAuthenticationLifecycle(t *testing.T) {
 		checkError(t, w, "10004")
 	}
 	invalid := request("POST", "/api/auth/register", `{}`, nil, "")
-	check(invalid, 400)
+	check(invalid, http.StatusUnprocessableEntity)
 	checkError(t, invalid, "10001")
 	registration := request("POST", "/api/auth/register", `{"name":"Alex","email":"long@example.com","password":"`+strings.Repeat("😀", 65)+`"}`, nil, "")
 	check(registration, 400)
@@ -180,6 +180,14 @@ func TestAPIMiddlewareScope(t *testing.T) {
 		switch path {
 		case "/api", "/api/missing":
 			checkError(t, w, "10004")
+		case "/openapi.json":
+			if w.Code != 200 || !strings.Contains(w.Body.String(), `"/api/auth/login"`) || !strings.Contains(w.Body.String(), `"422"`) {
+				t.Fatal("missing API operations or validation responses in OpenAPI document")
+			}
+		case "/docs":
+			if w.Code != 200 {
+				t.Fatalf("docs: got %d", w.Code)
+			}
 		case "/", "/apiary", "/assets/missing.js", "/missing.js":
 			if w.Code != http.StatusNotFound || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") {
 				t.Errorf("%s: expected plain-text 404, got %d %s", path, w.Code, w.Body.String())
@@ -200,7 +208,7 @@ func TestAuthRateLimit(t *testing.T) {
 		req := httptest.NewRequest("POST", paths[i%2], strings.NewReader(`{}`))
 		req.Header.Set("Content-Type", "application/json")
 		handler.ServeHTTP(w, req)
-		want := http.StatusBadRequest
+		want := http.StatusUnprocessableEntity
 		if i == 10 {
 			want = http.StatusTooManyRequests
 			checkError(t, w, "30005")
