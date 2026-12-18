@@ -51,36 +51,32 @@ func (h *Auth) signIn(ctx context.Context, user model.User) (*dto.SignInOutput, 
 		return nil, authError(ctx, err)
 	}
 	h.sessions.Put(ctx, "userID", user.ID)
-	out := &dto.SignInOutput{}
-	out.Body.Data = dto.NewUserResponse(user)
-	return out, nil
+	return dto.Success(dto.NewUserResponse(user)), nil
 }
 
 func (h *Auth) Session(ctx context.Context, _ *dto.SessionInput) (*dto.SessionOutput, error) {
 	id, ok := h.sessions.Get(ctx, "userID").(uint)
 	if !ok {
-		return &dto.SessionOutput{}, nil
+		return dto.Success[*dto.NullableSession](nil), nil
 	}
 	user, err := h.service.User(ctx, id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		if err := h.sessions.Destroy(ctx); err != nil {
 			return nil, authError(ctx, err)
 		}
-		return &dto.SessionOutput{}, nil
+		return dto.Success[*dto.NullableSession](nil), nil
 	}
 	if err != nil {
 		return nil, authError(ctx, err)
 	}
-	out := &dto.SessionOutput{}
-	out.Body.Data = &dto.NullableSession{User: dto.NewUserResponse(user)}
-	return out, nil
+	return dto.Success(&dto.NullableSession{User: dto.NewUserResponse(user)}), nil
 }
 
 func (h *Auth) Logout(ctx context.Context, _ *dto.LogoutInput) (*dto.LogoutOutput, error) {
 	if err := h.sessions.Destroy(ctx); err != nil {
 		return nil, authError(ctx, err)
 	}
-	return &dto.LogoutOutput{}, nil
+	return dto.Success(struct{}{}), nil
 }
 
 func authError(ctx context.Context, err error) error {

@@ -153,10 +153,10 @@ func TestAuthenticationLifecycle(t *testing.T) {
 	check(request("GET", "/api/private", "", newCookie, ""), 401)
 	w = request("GET", "/api/auth/session", "", newCookie, "")
 	var anonymous struct {
-		Data any `json:"data"`
-		Code int `json:"code"`
+		Data any    `json:"data"`
+		Code string `json:"code"`
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &anonymous); err != nil || anonymous.Data != nil || anonymous.Code != 0 {
+	if err := json.Unmarshal(w.Body.Bytes(), &anonymous); err != nil || anonymous.Data != nil || anonymous.Code != "success" {
 		t.Fatal(w.Body.String())
 	}
 	// Expired records must not authenticate.

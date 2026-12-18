@@ -9,11 +9,13 @@ export type AuthSession = z.infer<typeof sessionSchema>;
 type Credentials = { email: string; password: string };
 const sessionKey = ["auth", "session"] as const;
 
+const parseSignIn = (user: unknown) => sessionSchema.parse({ user });
+
 export const authClient = {
-  register: (input: Credentials & { name: string }) => apiClient("/api/auth/register", sessionSchema.parse, {
+  register: (input: Credentials & { name: string }) => apiClient("/api/auth/register", parseSignIn, {
     method: "POST", body: JSON.stringify(input),
   }),
-  login: (input: Credentials) => apiClient("/api/auth/login", sessionSchema.parse, {
+  login: (input: Credentials) => apiClient("/api/auth/login", parseSignIn, {
     method: "POST", body: JSON.stringify(input),
   }),
   getSession: (signal?: AbortSignal) => apiClient("/api/auth/session", (data) => sessionSchema.nullable().parse(data), { signal }),

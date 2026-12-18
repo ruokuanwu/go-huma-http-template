@@ -8,7 +8,7 @@ import { ApiError } from "@/lib/api-client";
 import { updateSession } from "@/features/auth/auth-client";
 
 function handleAuthError(error: Error) {
-  if (error instanceof ApiError && error.status === 401 && error.code === 30001) {
+  if (error instanceof ApiError && error.status === 401 && error.code === "30001") {
     void updateSession(queryClient, null).then(async () => {
       await router.navigate({ to: "/login", replace: true });
       await router.invalidate();
