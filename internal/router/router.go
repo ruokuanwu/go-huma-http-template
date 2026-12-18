@@ -22,10 +22,12 @@ func New(auth *controller.Auth, sessions *scs.SessionManager, protection *http.C
 	config := huma.DefaultConfig("Go HTTP Template API", "1.0.0")
 	config.CreateHooks = nil // Keep $schema out of response bodies.
 	if debug {
-		// Share the OpenAPI document, but serve it outside the session chain.
-		humago.New(mux, config)
+		config.OpenAPIPath = "/api/openapi"
+		config.DocsPath = "/api/docs"
+		config.SchemasPath = "/api/schemas"
+	} else {
+		config.OpenAPIPath, config.DocsPath, config.SchemasPath = "", "", ""
 	}
-	config.OpenAPIPath, config.DocsPath, config.SchemasPath = "", "", ""
 
 	apiMux := http.NewServeMux()
 	api := huma.NewGroup(humago.New(apiMux, config), "/api")

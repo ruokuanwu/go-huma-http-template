@@ -96,6 +96,9 @@ func TestAuthenticationLifecycle(t *testing.T) {
 	}
 	check(request("GET", "/api/private", "", nil, ""), 401)
 	for _, route := range []struct{ method, path string }{
+		{"GET", "/api/docs"},
+		{"GET", "/api/openapi.json"},
+		{"GET", "/api/schemas/ErrorResponse.json"},
 		{"GET", "/api/todos"},
 		{"POST", "/api/todos"},
 		{"PATCH", "/api/todos/1"},
@@ -173,27 +176,28 @@ func TestAuthenticationLifecycle(t *testing.T) {
 func TestAPIMiddlewareScope(t *testing.T) {
 	sm := scs.New()
 	handler := router.New(controller.NewAuth(nil, sm), sm, http.NewCrossOriginProtection(), zap.NewNop(), t.TempDir(), true)
-	for _, path := range []string{"/api", "/api/missing", "/api/auth/session", "/", "/apiary", "/assets/missing.js", "/missing.js", "/docs", "/openapi.json"} {
+	for _, path := range []string{"/api", "/api/missing", "/api/auth/session", "/", "/apiary", "/assets/missing.js", "/missing.js", "/docs", "/openapi.json", "/api/docs", "/api/openapi.json"} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		api := path == "/api" || strings.HasPrefix(path, "/api/")
 		switch path {
 		case "/api", "/api/missing":
 			checkError(t, w, "10004")
-		case "/openapi.json":
+		case "/api/openapi.json":
 			if w.Code != 200 || !strings.Contains(w.Body.String(), `"/api/auth/login"`) || !strings.Contains(w.Body.String(), `"422"`) {
 				t.Fatal("missing API operations or validation responses in OpenAPI document")
 			}
-		case "/docs":
-			if w.Code != 200 {
-				t.Fatalf("docs: got %d", w.Code)
+		case "/api/docs":
+			if w.Code != 200 || !strings.Contains(w.Body.String(), "/api/openapi") {
+				t.Fatal("docs must load the API specification under /api")
 			}
-		case "/", "/apiary", "/assets/missing.js", "/missing.js":
+		case "/", "/apiary", "/assets/missing.js", "/missing.js", "/docs", "/openapi.json":
 			if w.Code != http.StatusNotFound || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") {
 				t.Errorf("%s: expected plain-text 404, got %d %s", path, w.Code, w.Body.String())
 			}
 		}
-		if (w.Header().Get("X-Request-ID") != "") != api || (w.Header().Get("Vary") == "Cookie") != api {
+		operation := api && path != "/api/docs" && path != "/api/openapi.json"
+		if (w.Header().Get("X-Request-ID") != "") != operation || (w.Header().Get("Vary") == "Cookie") != api {
 			t.Errorf("%s: unexpected middleware headers: %v", path, w.Header())
 		}
 	}

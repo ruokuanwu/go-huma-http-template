@@ -133,9 +133,9 @@ Huma 根据 `internal/router` 的路由注册和控制器的输入、输出类�
 DEBUG=true make dev-api
 ```
 
-从后端端口访问 [交互文档](http://localhost:8080/docs)、[OpenAPI JSON](http://localhost:8080/openapi.json) 或 [OpenAPI YAML](http://localhost:8080/openapi.yaml)。
+从后端端口访问 [交互文档](http://localhost:8080/api/docs)、[OpenAPI JSON](http://localhost:8080/api/openapi.json) 或 [OpenAPI YAML](http://localhost:8080/api/openapi.yaml)。Schema 位于 `/api/schemas/{schema}`。
 
-文档路由默认关闭，关闭时返回标准库的 404 响应。生产环境保持关闭；如需开放，应通过网关限制访问。开关只控制路由注册，不提供认证。
+文档路由默认关闭，关闭时返回 API 的 JSON 404 响应。生产环境保持关闭；如需开放，应通过网关限制访问。开关只控制路由注册，不提供认证。
 
 ## 目录结构
 
@@ -198,7 +198,7 @@ web/src/
 
 基础 Zap Logger 由 `internal/pkg/logger.New()` 显式初始化，进程结束时统一 `Sync()`。
 
-主路由仅将 `/api` 和 `/api/` 交给 `sessions.LoadAndSave(apiMux)`，由 SCS 负责加载会话、提交和更新 Cookie。API 路由及未匹配请求执行 Huma 中间件 `RequestID → Logging → CSRF`，登录和注册再执行共享限流。页面、静态资源和调试文档不加载会话。
+主路由仅将 `/api` 和 `/api/` 交给 `sessions.LoadAndSave(apiMux)`，由 SCS 负责加载会话、提交和更新 Cookie。业务接口及未匹配的 API 请求执行 Huma 中间件 `RequestID → Logging → CSRF`，登录和注册再执行共享限流。调试文档经过 SCS，但不执行业务中间件。页面和静态资源不加载会话。
 
 RequestID 只负责生成随机 ID，通过 `internal/pkg/requestid` 写入标准请求 context，并设置 `X-Request-ID` 响应头；不依赖 Logger，也不沿用客户端传入的 ID。Logging 从 context 读取 request ID，派生带 `request_id` 的子 Logger 并写回请求 context，然后在请求结束时记录访问日志。
 
