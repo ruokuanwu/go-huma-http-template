@@ -146,7 +146,8 @@ DEBUG=true make dev-api
 │   ├── config/           # 环境变量配置
 │   ├── controller/       # HTTP 入参、响应与错误映射
 │   ├── db/               # SQLite 连接和自动迁移
-│   ├── middleware/       # Zap 请求日志与 panic 恢复
+│   ├── middleware/       # 请求 ID、日志与 panic 恢复、鉴权、CSRF 和限流
+│   ├── pkg/ratelimit/    # 按键计次与全局并发控制
 │   ├── dto/              # 业务请求与响应
 │   ├── pkg/response/     # 通用 JSON 响应协议
 │   ├── model/            # 用户模型

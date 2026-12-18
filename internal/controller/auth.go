@@ -12,7 +12,6 @@ import (
 	"example.com/go-http-template/internal/service"
 	"github.com/alexedwards/scs/v2"
 	"go.uber.org/zap"
-	"gorm.io/gorm"
 )
 
 const (
@@ -60,7 +59,7 @@ func (h *Auth) Session(ctx context.Context, _ *dto.SessionInput) (*dto.SessionOu
 		return dto.Success[*dto.NullableSession](nil), nil
 	}
 	user, err := h.service.User(ctx, id)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	if errors.Is(err, service.ErrUserNotFound) {
 		if err := h.sessions.Destroy(ctx); err != nil {
 			return nil, authError(ctx, err)
 		}

@@ -2,15 +2,21 @@ package router
 
 import (
 	"net/http"
+	"time"
 
 	"example.com/go-http-template/internal/controller"
 	"example.com/go-http-template/internal/middleware"
+	"example.com/go-http-template/internal/pkg/ratelimit"
 	"github.com/danielgtaylor/huma/v2"
 )
 
+const (
+	bodyLimit = 16*1024 + 1 // Huma rejects a body at the limit itself.
+)
+
 func registerAuth(api huma.API, auth *controller.Auth) {
-	limit := huma.Middlewares{middleware.AuthRateLimit(api)}
-	const bodyLimit = 16*1024 + 1 // Huma rejects a body at the limit itself.
+	limiter := ratelimit.New(10, time.Minute, 4096, 2)
+	limit := huma.Middlewares{middleware.RateLimit(api, limiter)}
 	huma.Register(api, huma.Operation{
 		OperationID: "register", Method: http.MethodPost, Path: "/auth/register", Summary: "注册并登录", Tags: []string{"auth"},
 		DefaultStatus: http.StatusCreated, MaxBodyBytes: bodyLimit, Middlewares: limit, Errors: []int{400, 403, 408, 409, 413, 415, 429},

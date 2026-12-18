@@ -15,6 +15,7 @@ import (
 )
 
 var (
+	ErrUserNotFound        = errors.New("用户不存在")
 	ErrInvalidCredentials  = errors.New("邮箱或密码错误")
 	ErrEmailTaken          = errors.New("邮箱已被注册")
 	ErrInvalidRegistration = errors.New("姓名、邮箱或密码格式无效")
@@ -79,5 +80,9 @@ func (s *Auth) Login(ctx context.Context, email, password string) (model.User, e
 }
 
 func (s *Auth) User(ctx context.Context, id uint) (model.User, error) {
-	return s.repository.ByID(ctx, id)
+	user, err := s.repository.ByID(ctx, id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return model.User{}, ErrUserNotFound
+	}
+	return user, err
 }
